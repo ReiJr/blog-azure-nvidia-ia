@@ -30,14 +30,7 @@ Antes de mergulharmos no primeiro tema técnico, vale deixar um combinado claro 
 > Em outras, o foco será **exclusivamente no stack NVIDIA AI** (como NIM, TensorRT-LLM, NeMo, GPU Operator, Triton e otimização de inferência).
 > E, sempre que fizer sentido para produção, vamos **conectar as duas pontas** em arquiteturas ponta a ponta.
 
-```mermaid
-flowchart LR
-    A["Microsoft Azure AI<br/>(Foundry, AKS, AI Search,<br/>Container Apps, Governança)"] --> C["Arquiteturas de Produção<br/>AI Platform & SRE/DevOps"]
-    B["NVIDIA AI Stack<br/>(NIM, TensorRT-LLM, NeMo,<br/>GPU Operator, Triton)"] --> C
-    A -. "Artigos focados só em Azure" .-> D["Trilha Azure AI"]
-    B -. "Artigos focados só em NVIDIA" .-> E["Trilha NVIDIA AI"]
-    C --> F["Trilha Integrada<br/>Azure + NVIDIA"]
-```
+![Estrutura Editorial da Série: Azure & NVIDIA AI Engineering](./assets/00-hello-world/diagram-series-tracks.png)
 
 E para inaugurar a série no melhor estilo **"Hello, World!"**, vamos começar justamente por um dos pontos de encontro mais poderosos entre os dois ecossistemas hoje: **NVIDIA NIM rodando no Microsoft Azure AI Foundry**.
 
@@ -65,21 +58,7 @@ Abaixo está a visão em 4 camadas de como uma aplicação corporativa consome u
 
 No fluxo de execução de uma requisição em tempo real, o caminho fica enxuto e padronizado:
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant App as Aplicação / AI Agent (OpenAI SDK)
-    participant APIM as Azure API Management / Foundry Gateway
-    participant NIM as Container NVIDIA NIM (TensorRT-LLM)
-    participant GPU as Azure GPU Compute (A100 / H100 / H200)
-
-    App->>APIM: POST /v1/chat/completions (stream=true)
-    Note over APIM: Autenticação (Entra ID / Key)<br/>Rate Limit & Logging
-    APIM->>NIM: Encaminha requisição via rede privada (VNet)
-    NIM->>GPU: Executa inferência otimizada (TensorRT-LLM)
-    GPU-->>NIM: Tokens gerados em streaming
-    NIM-->>App: SSE Stream (tokens em tempo real + métricas)
-```
+![Fluxo de Requisição em Tempo Real: OpenAI SDK para Azure AI Foundry e NVIDIA NIM](./assets/00-hello-world/diagram-nim-request-flow.png)
 
 ---
 
