@@ -1,0 +1,108 @@
+<p>Se você acompanha o ecossistema de Inteligência Artificial em produção, já percebeu uma mudança clara: saímos da fase de <em>demos</em> em notebooks e entramos de vez na fase de <strong>Engenharia de Plataforma de IA (AI Platform Engineering)</strong>.</p>
+<p>Não basta escolher um bom modelo. Em ambientes corporativos reais, as perguntas difíceis acontecem no dia seguinte ao primeiro protótipo:</p>
+<ul><li>Como servir modelos com <strong>baixa latência</strong> e <strong>alto throughput</strong> sem estourar o orçamento de GPUs?</li><li>Como manter <strong>dados sensíveis dentro do perímetro da empresa</strong> (VNet, Private Link, Entra ID, RBAC)?</li><li>Como operar inferência, agentes e pipelines RAG com a mesma disciplina de <strong>SRE/DevOps</strong> que já aplicamos a microserviços críticos?</li></ul>
+<p>É exatamente para responder a essas perguntas — com arquitetura real, código testável e visão de operação — que nasce esta nova série no <strong>Hashnode</strong> (<code>azure-nvidia-ai.hashnode.dev</code>), no <strong>GitHub</strong> (<code>blog-azure-nvidia-ia</code>) e na <strong>LinkedIn Newsletter</strong>.</p>
+<hr>
+<h2>Como esta série vai funcionar</h2>
+<p>Antes de mergulharmos no primeiro tema técnico, vale deixar um combinado claro sobre o formato da série:</p>
+<blockquote><p><strong>Nem todo artigo vai falar de Microsoft Azure e NVIDIA ao mesmo tempo.</strong><br>Em algumas edições, vamos mergulhar <strong>exclusivamente em serviços de IA da Microsoft no Azure</strong> (como Azure AI Foundry, Azure AI Search, AKS, Azure Container Apps, segurança e FinOps).<br>Em outras, o foco será <strong>exclusivamente no stack NVIDIA AI</strong> (como NIM, TensorRT-LLM, NeMo, GPU Operator, Triton e otimização de inferência).<br>E, sempre que fizer sentido para produção, vamos <strong>conectar as duas pontas</strong> em arquiteturas ponta a ponta.</p></blockquote>
+<p>[[MEDIA:diagram-series-tracks.png]]</p>
+<p>E para inaugurar a série no melhor estilo <strong>&quot;Hello, World!&quot;</strong>, vamos começar justamente por um dos pontos de encontro mais poderosos entre os dois ecossistemas hoje: <strong>NVIDIA NIM rodando no Microsoft Azure AI Foundry</strong>.</p>
+<hr>
+<h2>O que é NVIDIA NIM no Azure AI Foundry?</h2>
+<p>Quando um time decide rodar modelos <em>open-weights</em> (como <strong>Meta Llama</strong>, <strong>NVIDIA Nemotron</strong>, <strong>Mistral</strong>) ou modelos customizados/especializados em vez de depender apenas de APIs fechadas, normalmente esbarra em uma montanha de complexidade operacional:</p>
+<ul><li>compilar e ajustar engines de inferência (<code>TensorRT-LLM</code>, <code>vLLM</code>, <code>SGLang</code>, <code>Triton</code>);</li><li>casar versões de drivers CUDA, bibliotecas e arquitetura exata da GPU (<code>A100</code>, <code>H100</code>, <code>H200</code>, <code>L40S</code>);</li><li>expor APIs padronizadas, métricas Prometheus, health checks e escalabilidade com segurança.</li></ul>
+<p>É aí que entra a combinação de duas camadas complementares:</p>
+<ol><li><strong>NVIDIA NIM (NVIDIA Inference Microservices):</strong> empacota o modelo + runtime de inferência pré-otimizado dentro de um <strong>container padronizado</strong> que expõe uma <strong>API REST compatível com o padrão OpenAI (<code>/v1</code>)</strong>. Você ganha performance próxima do limite do hardware sem precisar se tornar especialista em compilação de kernels CUDA no primeiro dia.</li><li><strong>Microsoft Azure AI Foundry:</strong> atua como o <strong>Control Plane corporativo</strong> — oferece o <em>Model Catalog</em> para descobrir e provisionar modelos (incluindo NIMs), além de governança, <strong>Microsoft Entra ID</strong>, isolamento de rede (<strong>VNet / Private Link</strong>), avaliações (<em>Evaluations</em>), <em>Prompt Flow</em> e observabilidade integrada ao <strong>Azure Monitor</strong>.</li></ol>
+<hr>
+<h2>Arquitetura de Referência</h2>
+<p>Abaixo está a visão em 4 camadas de como uma aplicação corporativa consome um microserviço <strong>NVIDIA NIM</strong> hospedado no <strong>Azure AI Foundry</strong>:</p>
+<p>[[MEDIA:architecture-nim-azure-foundry.png]]</p>
+<p>No fluxo de execução de uma requisição em tempo real, o caminho fica enxuto e padronizado:</p>
+<p>[[MEDIA:diagram-nim-request-flow.png]]</p>
+<hr>
+<h2>Opções de Deploy e Visão de FinOps no Azure</h2>
+<p>Um dos maiores trunfos dessa arquitetura para quem atua com <strong>SRE / Platform Engineering</strong> é que o mesmo conceito de microserviço NIM se adapta a diferentes níveis de controle operacional no Azure:</p>
+<p>[[MEDIA:table-01-comparativo.png]]</p>
+<h3>Como pensar nos custos (FinOps)</h3>
+<p>Ao planejar <strong>Managed Compute</strong> no Azure AI Foundry para NVIDIA NIM, o custo normalmente se divide em <strong>duas camadas</strong>:</p>
+<ol><li><strong>Infraestrutura Azure (Compute/hora):</strong> horas de GPU dedicada alocadas ao endpoint (variando conforme região, família <code>A100</code> / <code>H100</code> / <code>H200</code> e eventuais reservas).</li><li><strong>Licenciamento de Software (NVIDIA AI Enterprise):</strong> os microserviços NIM fazem parte da suíte <strong>NVIDIA AI Enterprise (NVAIE)</strong>, que pode ser contratada sob demanda via <strong>Azure Marketplace</strong> (medição por hora/GPU) ou via modelo <strong>BYOL</strong> (licenciamento corporativo pré-adquirido).</li></ol>
+<blockquote><p><strong>Dica de SRE/FinOps:</strong> em ambientes de desenvolvimento e homologação, sempre automatize o <em>scale-down</em> ou desligamento dos endpoints fora do horário comercial — uma única H100 esquecida ligada no fim de semana custa muito mais do que qualquer otimização de prompt.</p></blockquote>
+<hr>
+<h2>Mão na Massa: &quot;Hello World&quot; com NVIDIA NIM no Azure AI Foundry</h2>
+<p>Na prática, o que torna o NIM tão agradável para times de engenharia é a <strong>portabilidade da API</strong>. Como o microserviço expõe rotas compatíveis com <code>/v1/chat/completions</code>, você usa o <strong>SDK padrão da OpenAI</strong> — trocando apenas <code>base_url</code> e <code>api_key</code>.</p>
+<p>Veja um exemplo prático do fluxo de execução em terminal com streaming de tokens e telemetria básica:</p>
+<p>[[MEDIA:demo-nim-azure-foundry.gif]]</p>
+<h3>1. Código Python (<code>examples/hello_nim_azure.py</code>)</h3>
+<p>Instale o SDK padrão:</p>
+<pre><code>pip install openai</code></pre>
+<p>Configure as variáveis de ambiente com os dados do seu deployment no <strong>Azure AI Foundry</strong>:</p>
+<pre><code>export AZURE_NIM_ENDPOINT_URL=&quot;https://&lt;seu-endpoint&gt;.eastus2.inference.ml.azure.com/v1&quot;
+export AZURE_NIM_API_KEY=&quot;&lt;sua-chave-do-endpoint&gt;&quot;
+export NIM_MODEL_NAME=&quot;nvidia/llama-3.1-nemotron-70b-instruct&quot;</code></pre>
+<p>E execute o &quot;Hello World&quot; com streaming e medição de <strong>TTFT</strong> (<em>Time to First Token</em>):</p>
+<pre><code>import os
+import time
+from openai import OpenAI
+
+client = OpenAI(
+    base_url=os.environ[&quot;AZURE_NIM_ENDPOINT_URL&quot;],
+    api_key=os.environ[&quot;AZURE_NIM_API_KEY&quot;],
+)
+
+model_name = os.environ.get(&quot;NIM_MODEL_NAME&quot;, &quot;nvidia/llama-3.1-nemotron-70b-instruct&quot;)
+prompt = &quot;Resuma em 3 pontos por que usar NVIDIA NIM no Azure AI Foundry.&quot;
+
+start = time.perf_counter()
+first_token_time = None
+
+stream = client.chat.completions.create(
+    model=model_name,
+    messages=[
+        {
+            &quot;role&quot;: &quot;system&quot;,
+            &quot;content&quot;: &quot;Você é um engenheiro especialista em AI Platform, Microsoft Azure e NVIDIA.&quot;,
+        },
+        {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: prompt},
+    ],
+    temperature=0.4,
+    max_tokens=300,
+    stream=True,
+)
+
+for chunk in stream:
+    delta = chunk.choices[0].delta.content if chunk.choices else None
+    if delta:
+        if first_token_time is None:
+            first_token_time = time.perf_counter() - start
+        print(delta, end=&quot;&quot;, flush=True)
+
+total = time.perf_counter() - start
+print(f&quot;\n\n[OK] TTFT: {(first_token_time or 0) * 1000:.0f} ms | Tempo total: {total:.2f} s&quot;)</code></pre>
+<h3>2. Teste rápido via <code>curl</code> (para validação SRE / smoke test)</h3>
+<pre><code>curl -sS &quot;$AZURE_NIM_ENDPOINT_URL/chat/completions&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -H &quot;Authorization: Bearer $AZURE_NIM_API_KEY&quot; \
+  -d &#x27;{
+    &quot;model&quot;: &quot;nvidia/llama-3.1-nemotron-70b-instruct&quot;,
+    &quot;messages&quot;: [
+      {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Responda apenas: NIM on Azure AI Foundry online!&quot;}
+    ],
+    &quot;max_tokens&quot;: 30
+  }&#x27;</code></pre>
+<p>Repare no detalhe arquitetural mais importante aqui: <strong>o seu código da aplicação não fica preso a um único fornecedor de modelo</strong>. Você pode rotear tráfego entre Azure OpenAI, modelos <em>open-weights</em> em NVIDIA NIM no Foundry ou um cluster AKS próprio mantendo o mesmo contrato <code>/v1</code>.</p>
+<hr>
+<h2>O que vem nos próximos artigos da série?</h2>
+<p>Este foi apenas o ponto de partida. Nos próximos capítulos (alternando entre aprofundamentos dedicados só a <strong>Azure AI</strong>, só a <strong>NVIDIA AI</strong>, e arquiteturas integradas), vamos explorar temas práticos como:</p>
+<ol><li><strong>Azure AI Foundry na prática:</strong> estrutura de projetos, segurança com Private Link, avaliações automatizadas e governança.</li><li><strong>AKS + NVIDIA GPU Operator:</strong> provisionando GPUs no Kubernetes do zero, particionamento com MIG e observabilidade com DCGM Exporter + Prometheus/Grafana.</li><li><strong>RAG Corporativo:</strong> conectando <strong>Azure AI Search</strong> com embeddings e rerankers <strong>NVIDIA NeMo Retriever / NIM</strong>.</li><li><strong>FinOps e Performance de Inferência:</strong> entendendo TTFT, TPOT, <em>batching</em>, quantização (FP8/INT4) e dimensionamento real de GPUs na nuvem.</li></ol>
+<p>Todo o código, diagramas e histórico desta série ficam abertos no repositório:</p>
+<ul><li><strong>GitHub:</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia">https://github.com/ReiJr/blog-azure-nvidia-ia</a></li><li><strong>Blog Hashnode:</strong> <a href="https://azure-nvidia-ai.hashnode.dev/">https://azure-nvidia-ai.hashnode.dev/</a></li></ul>
+<hr>
+<h2>Vamos conversar?</h2>
+<p>Quero construir esta série junto com quem está enfrentando esses desafios no dia a dia de engenharia, arquitetura e operação.</p>
+<p>Me conta nos comentários (ou me chama por mensagem):</p>
+<ol><li><strong>No seu cenário atual, qual é o maior gargalo ao levar IA para produção:</strong> custo de GPU, latência/performance, segurança/governança de dados ou complexidade de operação?</li><li><strong>Você já testou o Azure AI Foundry ou microserviços NVIDIA NIM?</strong> Como foi a experiência?</li><li><strong>Qual tema você gostaria de ver primeiro no próximo artigo:</strong> um <em>deep dive</em> focado em <strong>Azure AI Foundry</strong>, um guia prático de <strong>AKS + NVIDIA GPU Operator</strong> ou <strong>RAG corporativo com Azure AI Search + NIM</strong>?</li></ol>
+<p>Deixe sua dúvida ou sugestão aqui embaixo — ela pode virar o tema da próxima edição!</p>
+<hr>
+<h2>Fontes e Referências Oficiais</h2>
+<ul><li><strong>Microsoft Learn — Azure AI Foundry (Documentação Oficial):</strong> <a href="https://learn.microsoft.com/en-us/azure/ai-foundry/">https://learn.microsoft.com/en-us/azure/ai-foundry/</a></li><li><strong>Microsoft Learn — GPUs no Azure Kubernetes Service (AKS):</strong> <a href="https://learn.microsoft.com/en-us/azure/aks/gpu-cluster">https://learn.microsoft.com/en-us/azure/aks/gpu-cluster</a></li><li><strong>Microsoft Learn — Serverless GPUs no Azure Container Apps:</strong> <a href="https://learn.microsoft.com/en-us/azure/container-apps/gpu-serverless-overview">https://learn.microsoft.com/en-us/azure/container-apps/gpu-serverless-overview</a></li><li><strong>NVIDIA Docs — NVIDIA NIM Microservices Overview:</strong> <a href="https://docs.nvidia.com/nim/index.html">https://docs.nvidia.com/nim/index.html</a></li><li><strong>NVIDIA Docs — NVIDIA NIM for Large Language Models (API OpenAI-compatible &amp; TensorRT-LLM):</strong> <a href="https://docs.nvidia.com/nim/large-language-models/latest/introduction.html">https://docs.nvidia.com/nim/large-language-models/latest/introduction.html</a></li><li><strong>NVIDIA Docs — NVIDIA GPU Operator para Kubernetes:</strong> <a href="https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html">https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html</a></li><li><strong>NVIDIA Build — Catálogo de Modelos e NIMs:</strong> <a href="https://build.nvidia.com/">https://build.nvidia.com/</a></li><li><strong>Repositório da Série (código, diagramas e templates):</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia">https://github.com/ReiJr/blog-azure-nvidia-ia</a></li></ul>

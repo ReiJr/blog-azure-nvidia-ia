@@ -18,7 +18,8 @@ blog-azure-nvidia-ia/
 │       └── backup-hashnode.yml   # Sync automático do RSS do Hashnode -> posts/ (a cada 12h + manual)
 ├── posts/                        # Artigos em formato Markdown (.md)
 ├── scripts/
-│   └── publish_to_hashnode.py    # Publicação de artigos locais via API GraphQL do Hashnode
+│   ├── publish_to_hashnode.py    # Publicação de artigos locais via API GraphQL do Hashnode
+│   └── export_for_linkedin.py    # Converte o mesmo .md em HTML rico + PNG de tabelas para o LinkedIn Newsletter
 ├── .env.example                  # Modelo de variáveis de ambiente (não versionar .env)
 ├── .gitignore
 ├── requirements.txt

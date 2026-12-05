@@ -6,6 +6,7 @@ tags: ["Azure", "NVIDIA", "AI", "DevOps", "Kubernetes"]
 ---
 
 ![Capa da série Azure & NVIDIA AI Engineering](./assets/00-hello-world/cover-hello-world-azure-nvidia.jpg)
+*Capa — Série Azure & NVIDIA AI Engineering: infraestrutura cloud corporativa e aceleração GPU em produção.*
 
 # Hello, World! Bem-vindo à série Azure & NVIDIA AI Engineering
 
@@ -31,6 +32,7 @@ Antes de mergulharmos no primeiro tema técnico, vale deixar um combinado claro 
 > E, sempre que fizer sentido para produção, vamos **conectar as duas pontas** em arquiteturas ponta a ponta.
 
 ![Estrutura Editorial da Série: Azure & NVIDIA AI Engineering](./assets/00-hello-world/diagram-series-tracks.png)
+*Figura 1 — Estrutura editorial em três trilhas: conteúdos focados só em Azure AI, só em NVIDIA AI e arquiteturas integradas em produção.*
 
 E para inaugurar a série no melhor estilo **"Hello, World!"**, vamos começar justamente por um dos pontos de encontro mais poderosos entre os dois ecossistemas hoje: **NVIDIA NIM rodando no Microsoft Azure AI Foundry**.
 
@@ -55,10 +57,12 @@ Quando um time decide rodar modelos *open-weights* (como **Meta Llama**, **NVIDI
 Abaixo está a visão em 4 camadas de como uma aplicação corporativa consome um microserviço **NVIDIA NIM** hospedado no **Azure AI Foundry**:
 
 ![Arquitetura de Referência: NVIDIA NIM on Azure AI Foundry](./assets/00-hello-world/architecture-nim-azure-foundry.png)
+*Figura 2 — Arquitetura de referência em 4 camadas conectando aplicações OpenAI-compatible ao Azure AI Foundry, containers NVIDIA NIM e computação GPU no Azure.*
 
 No fluxo de execução de uma requisição em tempo real, o caminho fica enxuto e padronizado:
 
 ![Fluxo de Requisição em Tempo Real: OpenAI SDK para Azure AI Foundry e NVIDIA NIM](./assets/00-hello-world/diagram-nim-request-flow.png)
+*Figura 3 — Fluxo ponta a ponta de uma requisição /v1/chat/completions em streaming com governança no Foundry/APIM e inferência acelerada via TensorRT-LLM.*
 
 ---
 
@@ -89,6 +93,7 @@ Na prática, o que torna o NIM tão agradável para times de engenharia é a **p
 Veja um exemplo prático do fluxo de execução em terminal com streaming de tokens e telemetria básica:
 
 ![Demo prática: chamando NVIDIA NIM no Azure AI Foundry](./assets/00-hello-world/demo-nim-azure-foundry.gif)
+*Figura 4 — Demonstração prática em terminal chamando um endpoint NVIDIA NIM no Azure AI Foundry via SDK padrão OpenAI com streaming e telemetria de TTFT/throughput.*
 
 ### 1. Código Python (`examples/hello_nim_azure.py`)
 
@@ -193,3 +198,16 @@ Me conta nos comentários (ou me chama por mensagem):
 3. **Qual tema você gostaria de ver primeiro no próximo artigo:** um *deep dive* focado em **Azure AI Foundry**, um guia prático de **AKS + NVIDIA GPU Operator** ou **RAG corporativo com Azure AI Search + NIM**?
 
 Deixe sua dúvida ou sugestão aqui embaixo — ela pode virar o tema da próxima edição!
+
+---
+
+## Fontes e Referências Oficiais
+
+- **Microsoft Learn — Azure AI Foundry (Documentação Oficial):** [https://learn.microsoft.com/en-us/azure/ai-foundry/](https://learn.microsoft.com/en-us/azure/ai-foundry/)
+- **Microsoft Learn — GPUs no Azure Kubernetes Service (AKS):** [https://learn.microsoft.com/en-us/azure/aks/gpu-cluster](https://learn.microsoft.com/en-us/azure/aks/gpu-cluster)
+- **Microsoft Learn — Serverless GPUs no Azure Container Apps:** [https://learn.microsoft.com/en-us/azure/container-apps/gpu-serverless-overview](https://learn.microsoft.com/en-us/azure/container-apps/gpu-serverless-overview)
+- **NVIDIA Docs — NVIDIA NIM Microservices Overview:** [https://docs.nvidia.com/nim/index.html](https://docs.nvidia.com/nim/index.html)
+- **NVIDIA Docs — NVIDIA NIM for Large Language Models (API OpenAI-compatible & TensorRT-LLM):** [https://docs.nvidia.com/nim/large-language-models/latest/introduction.html](https://docs.nvidia.com/nim/large-language-models/latest/introduction.html)
+- **NVIDIA Docs — NVIDIA GPU Operator para Kubernetes:** [https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html)
+- **NVIDIA Build — Catálogo de Modelos e NIMs:** [https://build.nvidia.com/](https://build.nvidia.com/)
+- **Repositório da Série (código, diagramas e templates):** [https://github.com/ReiJr/blog-azure-nvidia-ia](https://github.com/ReiJr/blog-azure-nvidia-ia)
