@@ -1,0 +1,122 @@
+name: Backup Hashnode Articles
+
+on:
+  schedule:
+    # Executa automaticamente a cada 12 horas (00:00 e 12:00 UTC)
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install feedparser markdownify
+
+      - name: Fetch Hashnode RSS and save Markdown posts
+        run: |
+          python - << 'EOF'
+          import re
+          import unicodedata
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          import feedparser
+          from markdownify import markdownify as md
+
+          RSS_URL = "https://azure-nvidia-ai.hashnode.dev/rss.xml"
+          POSTS_DIR = Path("posts")
+          POSTS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+          def slugify(text: str) -> str:
+              normalized = unicodedata.normalize("NFKD", text)
+              ascii_text = normalized.encode("ascii", "ignore").decode("ascii")
+              slug = re.sub(r"[^a-zA-Z0-9]+", "-", ascii_text).strip("-").lower()
+              return slug or "post"
+
+
+          def extract_slug(entry) -> str:
+              link = entry.get("link", "")
+              if link:
+                  path = urlparse(link).path.strip("/")
+                  if path:
+                      candidate = path.split("/")[-1]
+                      if candidate:
+                          return slugify(candidate)
+              return slugify(entry.get("title", "post"))
+
+
+          def escape_yaml(value: str) -> str:
+              return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+          feed = feedparser.parse(RSS_URL)
+          if feed.bozo and not feed.entries:
+              raise RuntimeError(f"Erro ao ler RSS ({RSS_URL}): {feed.bozo_exception}")
+
+          print(f"Artigos encontrados no RSS: {len(feed.entries)}")
+
+          for entry in feed.entries:
+              title = (entry.get("title") or "Sem título").strip()
+              link = (entry.get("link") or "").strip()
+              published = (entry.get("published") or entry.get("updated") or "").strip()
+              slug = extract_slug(entry)
+
+              if entry.get("content"):
+                  html_content = entry.content[0].get("value", "")
+              else:
+                  html_content = entry.get("summary") or entry.get("description") or ""
+
+              markdown_body = md(html_content, heading_style="ATX").strip()
+
+              tags = [
+                  tag.get("term", "").strip()
+                  for tag in entry.get("tags", [])
+                  if tag.get("term")
+              ]
+
+              frontmatter_lines = [
+                  "---",
+                  f'title: "{escape_yaml(title)}"',
+                  f'slug: "{escape_yaml(slug)}"',
+                  f'date: "{escape_yaml(published)}"',
+                  f'source_url: "{escape_yaml(link)}"',
+              ]
+              if tags:
+                  formatted_tags = ", ".join(f'"{escape_yaml(t)}"' for t in tags)
+                  frontmatter_lines.append(f"tags: [{formatted_tags}]")
+              frontmatter_lines.append("---")
+
+              content = "\n".join(frontmatter_lines) + f"\n\n# {title}\n\n{markdown_body}\n"
+
+              target_file = POSTS_DIR / f"{slug}.md"
+              target_file.write_text(content, encoding="utf-8")
+              print(f"Salvo/atualizado: {target_file}")
+          EOF
+
+      - name: Commit and push updated posts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add posts/
+          if git diff --staged --quiet; then
+            echo "Nenhuma alteração encontrada em posts/."
+          else
+            git commit -m "chore(backup): sync articles from Hashnode RSS"
+            git push
+          fi
