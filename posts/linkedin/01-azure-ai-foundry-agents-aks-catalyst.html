@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>01-azure-ai-foundry-agents-aks-catalyst — LinkedIn Rich Copy</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 760px; margin: 40px auto; line-height: 1.6; color: #111; padding: 0 20px; }
+    pre { background: #f4f6f8; padding: 14px; border-radius: 8px; overflow-x: auto; }
+    blockquote { border-left: 4px solid #0078D4; margin: 16px 0; padding: 8px 16px; background: #f8fafc; }
+  </style>
+</head>
+<body>
+<p>Na nossa edição de estreia (<em>&quot;Hello, World!&quot;</em>), combinamos que esta série alternaria entre conteúdos integrando Azure + NVIDIA e mergulhos dedicados a apenas um dos dois ecossistemas. Hoje inauguramos oficialmente a <strong>Trilha Microsoft Azure AI</strong>, olhando de ponta a ponta para o <strong>Microsoft Foundry</strong> (a evolução unificada do <em>Azure AI Foundry</em>).</p>
+<p>O objetivo aqui não é repetir marketing de portal, mas entender <strong>como a plataforma se organiza para produção</strong>, como o <strong>Foundry Agent Service</strong> muda o jogo na construção de agentes corporativos, <strong>quando hospedar seus agentes no modo Serverless vs. no seu próprio AKS</strong> e por que o anúncio do <strong>Azure Catalyst no Microsoft Ignite 2026</strong> (evolução agêntica do antigo <em>Azure Migrate</em>) tem um potencial gigantesco para o legado das grandes empresas.</p>
+<hr>
+<h2>1. Microsoft Foundry por dentro: muito além de um catálogo de modelos</h2>
+<p>Um erro comum é enxergar o <strong>Microsoft Foundry</strong> apenas como &quot;um lugar para chamar modelos GPT ou Llama&quot;. Na prática, a Microsoft consolidou nele cinco camadas complementares desenhadas para times de <strong>AI Platform, Engenharia e SRE/DevOps</strong>:</p>
+<p>[[MEDIA:diagram-01-foundry-platform-pillars.png]]</p>
+<ol><li><strong>Foundry Models:</strong> catálogo curado com modelos proprietários, <em>open-weights</em> e parceiros (GPT, modelos de raciocínio, Phi, Llama, DeepSeek e NIMs) acessíveis por uma experiência unificada de SDK (<code>azure-ai-projects</code>) e endpoints padronizados (<code>/openai/v1/</code>). Isso permite trocar o modelo subjacente sem reescrever sua aplicação.</li><li><strong>Foundry Agent Service:</strong> runtime gerenciado para construir, versionar, governar e escalar agentes de IA — indo de agentes declarativos até containers customizados.</li><li><strong>Foundry IQ:</strong> a evolução do <em>Azure AI Search</em> voltada para <strong>grounding corporativo</strong>. Conecta agentes diretamente a fontes estruturadas e não estruturadas como <strong>Microsoft Fabric (OneLake)</strong>, <strong>SharePoint</strong>, <strong>Azure Cosmos DB</strong> e <strong>Azure SQL</strong>, devolvendo respostas fundamentadas com citações verificáveis.</li><li><strong>Foundry Tools:</strong> APIs e capacidades prontas (antigos <em>Azure AI Services</em>), incluindo <strong>Azure AI Content Safety</strong> (guardrails e <em>prompt shields</em> em tempo real), Vision, Speech e Document Intelligence.</li><li><strong>Foundry Control Plane &amp; Governança:</strong> é onde a visão corporativa fecha a conta — integra <strong>Microsoft Entra Agent ID</strong> (identidade explícita e dedicada por agente + <em>Entra Agent Registry</em>), <strong>Microsoft Purview</strong> (governança de dados), <strong>Microsoft Defender for Cloud</strong>, isolamento em <strong>VNet / Private Link</strong>, além de <strong>Observabilidade e Evaluations</strong> unificados com <strong>Application Insights</strong> e integração nativa com <strong>VS Code</strong> e <code>azd</code> em pipelines CI/CD.</li></ol>
+<hr>
+<h2>2. Foundry Agent Service: projetando aplicações agênticas de verdade</h2>
+<p>Quando falamos de agentes em produção, o desafio raramente é &quot;fazer o LLM chamar uma função em um script local&quot;. O desafio real é manter <strong>estado de conversa</strong>, <strong>memória persistente</strong>, <strong>autenticação segura em ferramentas corporativas</strong>, <strong>rastreabilidade de cada decisão</strong> e <strong>controle de qualidade contínuo</strong>.</p>
+<p>O <strong>Foundry Agent Service</strong> ataca exatamente esse espectro, oferecendo três caminhos conforme o nível de controle que a sua equipe precisa:</p>
+<ul><li><strong>Prompt Agents (e Voice-enabled Prompt Agents):</strong> agentes declarativos configurados via portal ou código, com suporte nativo inclusive a interações de voz em tempo real (<em>Voice Live</em>).</li><li><strong>Hosted Agents:</strong> você empacota seu próprio código e framework — como <strong>Microsoft Agent Framework</strong>, <strong>LangGraph</strong>, <strong>Semantic Kernel</strong> ou Python/C# customizado — dentro de um <strong>container</strong> e deixa o Foundry orquestrar invocação, identidade, versionamento e escala.</li><li><strong>Foundry Toolboxes, MCP e Agent Skills:</strong></li><li>Com <strong>Foundry Toolboxes</strong>, você cura um conjunto de ferramentas uma única vez (<em>Web Search</em>, <em>File Search</em>, <em>Code Interpreter</em>, funções customizadas, especificações OpenAPI e <strong>servidores MCP</strong>) e compartilha tudo com múltiplos agentes por meio de um <strong>endpoint MCP gerenciado</strong>, com autenticação e governança centralizadas.</li><li>Com <strong>Agent Skills (Preview)</strong>, regras procedurais e políticas de comportamento são separadas do código em pastas versionadas (<code>SKILL.md</code> + referências).</li><li>Com o <strong>Agent Optimizer (Preview)</strong>, a plataforma analisa o comportamento real do agente em execução e sugere melhorias automáticas em instruções, descrições de ferramentas e escolha de modelos.</li></ul>
+<p>Além disso, na hora de ir para produção, você promove o agente de um projeto de desenvolvimento para uma <strong>Agent Application</strong> — com endpoint estável, identidade própria no Entra ID e publicação em canais como <strong>Microsoft Teams</strong> e <strong>Microsoft Copilot</strong>.</p>
+<hr>
+<h2>3. Hosted Agents: Serverless na plataforma vs. no seu próprio AKS (BYO-AKS)</h2>
+<p>Uma das decisões arquiteturais mais importantes para quem atua como <strong>SRE / Platform Engineer</strong> no ecossistema Microsoft é escolher <strong>onde o workload do seu Hosted Agent vai rodar</strong>: na infraestrutura <strong>Serverless gerenciada pelo Foundry</strong> ou no <strong>seu próprio cluster Azure Kubernetes Service (BYO-AKS — em Preview)</strong>.</p>
+<p>[[MEDIA:diagram-02-hosted-serverless-vs-own-aks.png]]</p>
+<p>O ponto mais elegante dessa arquitetura é que, <strong>mesmo rodando no seu AKS</strong>, o <strong>Foundry Agent Service continua sendo o Service Plane único</strong> (ponto de entrada para deploy, versionamento, autenticação, SDK/API e governança). O que muda é o <strong>Workload Plane</strong>: componentes gerenciados pelo Foundry traduzem o deploy do agente em recursos nativos do Kubernetes e roteiam as invocações diretamente para os pods dentro do seu cluster!</p>
+<h3>O que você precisa provisionar no modo Own AKS (BYO-AKS)</h3>
+<p>Para operar <strong>Hosted Agents no seu próprio AKS</strong>, a arquitetura se divide em três domínios (Foundry Service Plane, AKS Control Plane operado pelo Azure e o seu Workload Plane) e exige recursos de suporte bem definidos no seu tenant:</p>
+<ol><li><strong>Cluster AKS elegível</strong> onde os nós e pods de sandbox dos agentes são executados.</li><li><strong>Azure Container Registry (ACR)</strong> para armazenar e distribuir as imagens dos seus agentes com controle de acesso privado.</li><li><strong>Duas Managed Identities dedicadas (princípio do menor privilégio):</strong></li></ol>
+<ul><li><em>Hosting User-Assigned Managed Identity</em> (com <code>Reader</code>, <code>Kubernetes Extension Contributor</code> no AKS e <code>Managed Identity Federated Identity Credential Contributor</code>).</li><li><em>Workload User-Assigned Managed Identity</em> (usada pelos pods dos agentes, com <code>Storage Blob Data Contributor</code> na conta de armazenamento).</li></ul>
+<ol><li><strong>Storage Account <code>StorageV2</code> dedicado</strong> (Hot tier, apenas HTTPS com TLS 1.2+, <em>shared-key</em> e acesso anônimo desabilitados, <em>hierarchical namespace</em> desabilitado) utilizado pela integração para recursos como <strong>session snapshots</strong>.</li></ol>
+<h3>Novidades de infraestrutura para agentes no AKS (Ignite 2026)</h3>
+<p>No <strong>Ignite 2026</strong>, a Microsoft reforçou justamente a ponte entre <strong>Microsoft Foundry e AKS</strong> com três avanços diretos para produção:</p>
+<ul><li><strong>Agent Sandbox extension for AKS:</strong> executa código gerado por agentes em sandboxes gerenciados com <strong>isolamento em nível de VM por sessão</strong> e <em>pre-warmed pools</em> para reduzir <em>cold start</em> (além de integração com <em>Azure Confidential Computing</em>).</li><li><strong>Agent Grid:</strong> camada de rede e segurança para agentes se comunicarem com outros agentes, modelos, ferramentas e serviços Azure via conexões autenticadas e criptografadas, com políticas por identidade e <strong>isolamento <em>default-deny</strong></em>.</li><li><strong>Context &amp; State Caching:</strong> reutilização de contexto processado em agentes de longa duração sem recomputar tudo na GPU a cada turno — mantendo o cache durável dentro do seu tenant Azure, reduzindo latência e custo.</li></ul>
+<h3>Comparativo prático: Hosted Serverless vs. Hosted no Próprio AKS</h3>
+<p>[[MEDIA:table-01-comparativo.png]]</p>
+<hr>
+<h2>4. Mão na Massa: invocando um Agente SRE no Microsoft Foundry</h2>
+<p>Veja abaixo o fluxo prático de um agente SRE conectado ao <strong>Microsoft Foundry</strong> usando autenticação corporativa via <strong>Microsoft Entra ID</strong> (<code>DefaultAzureCredential</code> — sem chaves estáticas no código!), consultando ferramentas gerenciadas e exportando traces para o Application Insights:</p>
+<p>[[MEDIA:demo-01-foundry-agent-terminal.gif]]</p>
+<h3>Código Python (<code>examples/foundry_sre_agent.py</code>)</h3>
+<p>Instale as bibliotecas oficiais do cliente de projeto e autenticação Azure:</p>
+<pre><code>pip install azure-ai-projects azure-identity openai</code></pre>
+<p>Configure o endpoint do seu projeto no Microsoft Foundry (usando sua sessão <code>az login</code> ou Managed Identity em produção):</p>
+<pre><code>export AZURE_FOUNDRY_PROJECT_ENDPOINT=&quot;https://&lt;seu-recurso&gt;.services.ai.azure.com/api/projects/&lt;seu-projeto&gt;&quot;
+export FOUNDRY_MODEL_DEPLOYMENT=&quot;gpt-4o&quot;</code></pre>
+<pre><code>import os
+from azure.ai.projects import AIProjectClient
+from azure.identity import DefaultAzureCredential
+
+project_client = AIProjectClient(
+    endpoint=os.environ[&quot;AZURE_FOUNDRY_PROJECT_ENDPOINT&quot;],
+    credential=DefaultAzureCredential(),
+)
+
+openai_client = project_client.get_openai_client()
+
+response = openai_client.responses.create(
+    model=os.environ.get(&quot;FOUNDRY_MODEL_DEPLOYMENT&quot;, &quot;gpt-4o&quot;),
+    instructions=(
+        &quot;Você é um arquiteto especialista em Microsoft Foundry, AKS, &quot;
+        &quot;FinOps e SRE. Responda de forma objetiva e acionável.&quot;
+    ),
+    input=(
+        &quot;Avalie um cluster AKS com node pool NC-series rodando a 24% de uso &quot;
+        &quot;fora do horário comercial e sugira 3 ações práticas de FinOps.&quot;
+    ),
+)
+
+print(response.output_text)</code></pre>
+<blockquote><p><strong>Dica de arquitetura:</strong> o mesmo padrão de SDK (<code>AIProjectClient</code> + <code>DefaultAzureCredential</code>) funciona tanto no seu ambiente local quanto dentro de um <strong>Hosted Agent</strong> rodando em Serverless ou no seu <strong>próprio AKS</strong> com <em>Workload Identity</em> — zero segredos <em>hardcoded</em> em repositórios.</p></blockquote>
+<hr>
+<h2>5. Destaque do Ignite 2026: Azure Catalyst e a modernização agêntica do legado</h2>
+<p>Se existe uma dor que trava quase toda grande empresa na hora de adotar IA em escala, essa dor tem nome: <strong>sistemas legados e décadas de dívida técnica</strong>.</p>
+<p>Não adianta construir agentes sofisticados no Microsoft Foundry se os dados e as regras de negócio centrais continuam presos em monólitos antigos, sem documentação atualizada e com dependências obscuras entre aplicações e bancos de dados.</p>
+<p>Foi exatamente nesse ponto que a Microsoft apresentou no <strong>Ignite 2026</strong> o <strong>Azure Catalyst</strong> — a evolução (e rebranding estratégico) do antigo <strong>Azure Migrate</strong> para uma plataforma completa de <strong>modernização agêntica (<em>agentic modernization</em>)</strong>.</p>
+<p>[[MEDIA:diagram-03-azure-catalyst-modernization.png]]</p>
+<h3>Por que o Azure Catalyst tem um potencial enorme para grandes empresas?</h3>
+<ol><li><strong>Vai muito além do <em>lift-and-shift</em>:</strong> o antigo Azure Migrate era excelente para levantar inventário de VMs e migrar infraestrutura. O <strong>Azure Catalyst</strong> une <strong>Azure Migrate + GitHub Copilot modernization</strong> em um único fluxo contínuo cobrindo <strong>aplicações, dados e infraestrutura</strong>.</li><li><strong>Agentes que mapeiam da infra até o código-fonte:</strong> agentes de IA analisam automaticamente dependências profundas do ambiente inteiro e cruzam esse grafo diretamente com o <strong>código-fonte</strong>. Times de infraestrutura e desenvolvimento passam a trabalhar sobre o mesmo mapa real do sistema — eliminando meses de arqueologia manual.</li><li><strong>Planejamento orientado a <em>Value Uplift</em>:</strong> a plataforma compara opções de modernização pesando <strong>custo vs. ganhos de resiliência, agilidade e produtividade</strong>, gerando ondas priorizadas de migração já alinhadas ao <strong>Cloud Adoption Framework (CAF)</strong> e ao <strong>Well-Architected Framework (WAF)</strong>.</li><li><strong>Do plano direto para o código (<em>Plan to Code</em>):</strong> assim que as diretrizes e ondas são definidas, os times de engenharia assumem a execução com o <strong>GitHub Copilot</strong> para refatorar e modernizar aplicações e bancos legados — transformando sistemas críticos antigos em plataformas <em>cloud-native</em> prontas para se conectar ao <strong>Microsoft Foundry</strong>, <strong>Foundry IQ</strong> e <strong>Agents</strong>.</li></ol>
+<p>Na visão de quem já participou de projetos reais de migração corporativa, o maior ganho do Azure Catalyst não é &quot;substituir arquitetos&quot;, mas <strong>comprimir drasticamente a fase mais cara e arriscada</strong> — descoberta de dependências ocultas e tradução do plano de arquitetura para código refatorado.</p>
+<hr>
+<h2>Próximos passos da série</h2>
+<p>Todo o código e os diagramas desta edição estão abertos no repositório:</p>
+<ul><li><strong>GitHub:</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia">https://github.com/ReiJr/blog-azure-nvidia-ia</a></li><li><strong>Blog Hashnode:</strong> <a href="https://azure-nvidia-ai.hashnode.dev/">https://azure-nvidia-ai.hashnode.dev/</a></li></ul>
+<p>Na próxima edição, voltamos para a interseção <strong>Azure + NVIDIA</strong> colocando a mão na massa em <strong>AKS + NVIDIA GPU Operator</strong> (provisionamento de GPUs no Kubernetes, particionamento com MIG e observabilidade com DCGM Exporter).</p>
+<hr>
+<h2>Vamos conversar?</h2>
+<p>Quero ouvir a experiência real de quem está desenhando ou operando essas arquiteturas hoje:</p>
+<ol><li><strong>No seu ambiente atual, para rodar agentes em produção você iria de Hosted Serverless no Foundry ou direto para o seu próprio AKS (BYO-AKS)?</strong> O que pesa mais na sua empresa: velocidade de entrega ou controle rígido de rede/compliance?</li><li><strong>Você já usa MCP / Toolboxes ou ainda integra ferramentas diretamente no código dos agentes?</strong></li><li><strong>Olhando para o legado da sua empresa, onde você vê o maior potencial do Azure Catalyst:</strong> descoberta de dependências, modernização de bancos de dados ou refatoração de monólitos .NET/Java?</li></ol>
+<p>Deixe sua opinião ou dúvida nos comentários — ela ajuda a direcionar as próximas edições da série!</p>
+<hr>
+<h2>Fontes e Referências Oficiais</h2>
+<ul><li><strong>Microsoft Azure — Microsoft Foundry (Página Oficial do Produto):</strong> <a href="https://azure.microsoft.com/en-us/products/ai-foundry/">https://azure.microsoft.com/en-us/products/ai-foundry/</a></li><li><strong>Microsoft Learn — What is Microsoft Foundry Agent Service? (Overview):</strong> <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/overview">https://learn.microsoft.com/en-us/azure/foundry/agents/overview</a></li><li><strong>Microsoft Learn — Hosted Agent on Your Own AKS: Architecture and Resources (Preview):</strong> <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/hosted-agent-own-aks-architecture-resources">https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/hosted-agent-own-aks-architecture-resources</a></li><li><strong>Microsoft Azure Blog (Ignite 2026) — Introducing Azure Catalyst Agentic Modernization and New AI Infrastructure Innovations:</strong> <a href="https://azure.microsoft.com/en-us/blog/introducing-azure-catalyst-agentic-modernization-and-new-ai-infrastructure-innovations/">https://azure.microsoft.com/en-us/blog/introducing-azure-catalyst-agentic-modernization-and-new-ai-infrastructure-innovations/</a></li><li><strong>Repositório da Série (código, diagramas e templates):</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia">https://github.com/ReiJr/blog-azure-nvidia-ia</a></li></ul>
+</body>
+</html>

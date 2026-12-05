@@ -240,6 +240,7 @@ def split_table_row(line: str) -> list[str]:
 def convert_markdown_to_linkedin_html(
     md_path: Path,
     assets_dir: Path,
+    table_title: str = "Comparativo Técnico",
 ) -> tuple[str, list[dict[str, str]]]:
     raw = md_path.read_text(encoding="utf-8")
     meta, body = parse_frontmatter(raw)
@@ -339,9 +340,9 @@ def convert_markdown_to_linkedin_html(
                 headers=headers,
                 rows=rows,
                 out_path=table_png,
-                title="Opções de Deploy & FinOps — NVIDIA NIM no Microsoft Azure",
+                title=table_title,
             )
-            caption = "Tabela 1 — Comparativo de estratégias de deploy, GPUs típicas e cenários recomendados no Azure."
+            caption = f"Tabela {table_counter} — {table_title}."
             marker = f"[[MEDIA:{table_filename}]]"
             media_manifest.append(
                 {"role": "inline_table", "file": table_filename, "caption": caption, "marker": marker}
@@ -403,6 +404,7 @@ def main() -> int:
     parser.add_argument("file", help="Caminho do arquivo .md em posts/")
     parser.add_argument("--assets-dir", help="Pasta de assets do artigo (opcional)")
     parser.add_argument("--output-html", help="Caminho de saída do HTML rico (opcional)")
+    parser.add_argument("--table-title", default="Comparativo Técnico", help="Título da tabela PNG (opcional)")
     args = parser.parse_args()
 
     md_path = Path(args.file).resolve()
@@ -414,7 +416,7 @@ def main() -> int:
     out_html = Path(args.output_html).resolve() if args.output_html else md_path.parent / "linkedin" / f"{md_path.stem}.html"
     out_html.parent.mkdir(parents=True, exist_ok=True)
 
-    fragment, manifest = convert_markdown_to_linkedin_html(md_path, assets_dir)
+    fragment, manifest = convert_markdown_to_linkedin_html(md_path, assets_dir, table_title=args.table_title)
 
     full_html = f"""<!DOCTYPE html>
 <html lang="pt-BR">
