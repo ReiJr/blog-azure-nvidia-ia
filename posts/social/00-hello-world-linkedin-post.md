@@ -18,7 +18,7 @@ No artigo de estreia você vai encontrar:
 - 💻 **Exemplo prático em Python + `curl`:** chamando um NIM no Azure AI Foundry com o SDK padrão `openai` em streaming + medição de TTFT (sem prender seu código a um único provedor).
 
 📌 **Onde acompanhar:**
-- **LinkedIn Newsletter:** *(inserir link da edição da Newsletter assim que publicada)*
+- **LinkedIn Newsletter (Azure & NVIDIA AI Engineering):** https://www.linkedin.com/newsletters/7534813328578076672/
 - **Blog técnico completo (Hashnode):** https://azure-nvidia-ai.hashnode.dev/
 - **Código, diagramas e templates abertos (GitHub):** https://github.com/ReiJr/blog-azure-nvidia-ia
 
