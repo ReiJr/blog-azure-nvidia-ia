@@ -134,6 +134,7 @@ def send_graphql_request(token: str, query: str, variables: dict[str, Any]) -> d
     payload = {"query": query, "variables": variables}
     headers = {
         "Content-Type": "application/json",
+        "Accept": "application/json",
         "Authorization": token,
     }
 
@@ -147,6 +148,13 @@ def send_graphql_request(token: str, query: str, variables: dict[str, Any]) -> d
             timeout=30,
         )
         response.raise_for_status()
+        content_type = response.headers.get("Content-Type", "")
+        if "application/json" not in content_type.lower():
+            raise RuntimeError(
+                f"Resposta inesperada (não-JSON) da API do Hashnode "
+                f"(URL final: {response.url}, Content-Type: {content_type}). "
+                f"Verifique se o blog possui acesso à GraphQL API (Hashnode Pro) e se o token é válido."
+            )
         return response.json()
     except ImportError:
         data = json.dumps(payload).encode("utf-8")
@@ -158,7 +166,15 @@ def send_graphql_request(token: str, query: str, variables: dict[str, Any]) -> d
         )
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+                raw = resp.read().decode("utf-8")
+                content_type = resp.headers.get("Content-Type", "")
+                if "application/json" not in content_type.lower():
+                    raise RuntimeError(
+                        f"Resposta inesperada (não-JSON) da API do Hashnode "
+                        f"(URL final: {resp.geturl()}, Content-Type: {content_type}). "
+                        f"Verifique se o blog possui acesso à GraphQL API (Hashnode Pro) e se o token é válido."
+                    )
+                return json.loads(raw)
         except urllib.error.HTTPError as exc:
             error_body = exc.read().decode("utf-8", errors="replace")
             raise RuntimeError(f"Erro HTTP {exc.code}: {error_body}") from exc
