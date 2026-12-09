@@ -59,13 +59,15 @@ def render_markdown_table_to_png(
     inner_w = W - 2 * pad_x
     ncols = len(headers)
 
-    # Pesos de largura inteligentes conforme tamanho médio do conteúdo de cada coluna
+    # Pesos de largura inteligentes respeitando o tamanho mínimo do cabeçalho de cada coluna
     avg_lens = []
     for c in range(ncols):
+        head_len = len(strip_md_inline(headers[c]))
         col_texts = [strip_md_inline(headers[c])] + [
             strip_md_inline(r[c]) if c < len(r) else "" for r in rows
         ]
-        avg_lens.append(max(12, sum(len(t) for t in col_texts) / max(1, len(col_texts))))
+        avg_val = sum(len(t) for t in col_texts) / max(1, len(col_texts))
+        avg_lens.append(max(20, head_len * 1.45, avg_val))
     total_weight = sum(avg_lens)
     col_widths = [int(inner_w * (w / total_weight)) for w in avg_lens]
     col_widths[-1] += inner_w - sum(col_widths)

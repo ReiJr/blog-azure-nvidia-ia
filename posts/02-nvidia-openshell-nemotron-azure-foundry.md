@@ -75,7 +75,7 @@ Dentro do **Microsoft Foundry (Azure AI Foundry)**, modelos Nemotron ficam dispo
 
 ### Qual modelo Nemotron escolher no Microsoft Foundry?
 
-| Modelo / NIM Nemotron | Arquitetura & Diferencial | Caso de Uso Prático com Agentes | Como conectar no Microsoft Foundry + OpenShell |
+| Modelo / NIM | Arquitetura & Diferencial | Caso de Uso Prático com Agentes | Como conectar no Microsoft Foundry + OpenShell |
 | :--- | :--- | :--- | :--- |
 | **Nemotron-3 Ultra / Super** | Híbrido Mamba-2 + MoE de alta capacidade, *reasoning* configurável e forte em *tool-calling* e código. | Agentes de engenharia, refatoração de código, análise SRE multi-etapas e orquestração complexa. | Deploy via Foundry Model Catalog (NIM) atuando como o **Inference Hub** aprovado no egress do OpenShell. |
 | **Nemotron-3 Nano** | Modelo compacto de altíssima eficiência e custo mínimo (com opção de raciocínio ligado/desligado). | **UX / Triage Agent** (como no padrão GLAMR), roteamento rápido, sub-agentes especializados e edge. | Ideal para a camada rápida de triagem antes de acionar um sandbox pesado ou modelo maior. |
