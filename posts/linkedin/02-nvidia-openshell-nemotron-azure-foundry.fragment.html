@@ -1,0 +1,86 @@
+<p>Na edição passada, uma das conversas mais ricas nos comentários girou em torno de uma pergunta inevitável para qualquer time de <strong>AI Platform, SecOps e SRE</strong>: <em>como isolar agentes autônomos de verdade quando eles começam a escrever código, abrir PRs, rodar testes e chamar APIs corporativas?</em></p>
+<p>Enquanto agentes eram apenas chatbots respondendo texto, colocar um bom <em>system prompt</em> e um filtro de conteúdo parecia suficiente. Mas, no momento em que o agente ganha terminal, acesso a arquivos, pacotes e credenciais, <strong>confiar apenas na camada de prompt quebra</strong>. Um único <em>prompt injection</em> escondido em uma issue, log ou página web pode induzir o modelo a tentar exfiltrar segredos ou chamar endpoints não autorizados.</p>
+<p>É exatamente esse problema que uma das novidades mais quentes do ecossistema NVIDIA ataca de frente: o <strong>NVIDIA OpenShell</strong> — agora projeto <em>Sandbox</em> na <strong>CNCF</strong> (<code>ai-openshell/openshell</code>, já ultrapassando 22 mil estrelas no GitHub, sob licença Apache 2.0) — acompanhado do repositório aberto <strong>NVIDIA/OpenShell-Research</strong>, da arquitetura em silício <strong>NVIDIA Sentry</strong> e da família de modelos abertos <strong>NVIDIA Nemotron</strong> rodando via <strong>Microsoft Foundry</strong>.</p>
+<hr>
+<h2>1. O que é o NVIDIA OpenShell (e por que ele muda o paradigma)?</h2>
+<p>A tese central do <strong>OpenShell</strong> é simples e brutalmente pragmática: <strong>a segurança do agente não pode depender do próprio agente se comportar bem</strong>. O controle precisa estar <strong>fora do processo do agente</strong>, aplicado no ambiente de execução e no kernel.</p>
+<p>O OpenShell funciona como um <strong>runtime seguro e privado para frotas de agentes autônomos</strong> com dois pilares complementares:</p>
+<ol><li><strong>Enforce em nível de kernel (<em>Zero-Trust por padrão</em>):</strong> cada agente roda em um sandbox isolado. Controles de kernel restringem quais arquivos podem ser lidos/escritos e quais <em>syscalls</em> podem ser executadas, enquanto toda conexão de saída passa por uma política <strong>default-deny</strong> antes de deixar o sandbox.</li><li><strong>Isolamento real de credenciais:</strong> o agente <strong>nunca vê tokens ou chaves reais</strong> dentro do container. O <strong>OpenShell Gateway</strong> injeta credenciais apenas nas requisições HTTP destinadas a hosts explicitamente aprovados na política de egress. Mesmo se o agente for manipulado por <em>prompt injection</em>, não há segredo para ler nem rota de rede para exfiltrar.</li><li><strong>Verificação formal de políticas (<code>Policy Prover</code>):</strong> antes de uma mudança de política ser aprovada, o OpenShell aplica <strong>verificação formal</strong> para detectar acessos perigosos que a alteração liberaria (como enviar credenciais para um novo host ou liberar um método de API sensível), pausando a mudança para revisão humana.</li></ol>
+<p>Um detalhe excelente para times de engenharia: o OpenShell é <strong>agnóstico a modelo e a framework</strong>. Ele protege agentes construídos com <strong>Codex</strong>, <strong>OpenCode</strong>, <strong>Claude Code</strong>, <strong>GitHub Copilot CLI</strong>, <strong>LangGraph</strong>, <strong>NeMo</strong> ou qualquer <em>harness</em> customizado.</p>
+<hr>
+<h2>2. OpenShell no Kubernetes (padrão GLAMR) e o papel do <code>OpenShell-Research</code></h2>
+<p>Para quem opera <strong>Kubernetes</strong> (como <strong>AKS</strong> no Azure), o padrão arquitetural demonstrado pela NVIDIA (<strong>GLAMR + OpenShell</strong>) mostra como levar esse isolamento para escala corporativa de forma limpa e declarativa:</p>
+<p>[[MEDIA:diagram-01-openshell-k8s-architecture.png]]</p>
+<p>Repare em quatro decisões de arquitetura que qualquer SRE/DevOps reconhece como boas práticas sólidas:</p>
+<ul><li><strong>Separação de privilégios entre agentes:</strong> o <strong>UX Agent</strong> (conectado a Slack, GitHub, GitLab ou Linear) é rápido e tem pouquíssimas ferramentas — ele nunca toca código nem segredos. O trabalho pesado é delegado ao <strong>Execution Worker</strong>, que dispara sandboxes efêmeros via <strong>OpenShell Gateway</strong>.</li><li><strong>Operação nativa de Kubernetes:</strong> o Gateway traduz solicitações em um <strong><code>Sandbox CRD</code></strong>, e o <strong>Controller</strong> gerencia os pods (suportando workloads de <strong>CPU e GPU</strong>) com políticas de egress <code>default-deny</code> permitindo apenas destinos aprovados: <strong>GitHub/GitLab</strong>, <strong>Inference Hub (Model APIs)</strong>, <strong>Serviços Internos</strong> e <strong>Package Registries</strong>.</li><li><strong>Auditoria em duas camadas:</strong> <strong>Agent Logs</strong> (prompts, ferramentas e raciocínio) separados de <strong>Sandbox Logs</strong> (acessos a arquivos, <em>syscalls</em> e tentativas de rede bloqueadas).</li></ul>
+<h3>O que está acontecendo no <code>NVIDIA/OpenShell-Research</code>?</h3>
+<p>O repositório <a href="https://github.com/NVIDIA/OpenShell-Research">NVIDIA/OpenShell-Research</a> funciona como o <strong>diário aberto de pesquisa e engenharia</strong> construído sobre o runtime do OpenShell (organizado em <code>research/</code>, <code>tools/</code> e <code>use-case-examples/</code>). Entre as frentes mais interessantes exploradas ali estão:</p>
+<ul><li><strong>Métodos formais e <em>Policy Proving</em>:</strong> provar matematicamente o impacto de mudanças de permissão e políticas temporais em agentes de longa duração.</li><li><strong>Linguagens de política decidíveis (como Cedar):</strong> para comparar e auditar políticas de acesso sem ambiguidade.</li><li><strong>Simulações adversariais:</strong> testar cenários reais de ataque — por exemplo, se um agente comprometido consegue convencer um agente revisor a autoaprovar permissões indevidas.</li></ul>
+<hr>
+<h2>3. Olhando para o futuro próximo: OpenShell + NVIDIA Sentry (Defesa em Silício)</h2>
+<p>Além da fronteira de software no kernel, a arquitetura de referência da <strong>NVIDIA Open Agent Safety Platform</strong> combina o <strong>OpenShell</strong> com o <strong>NVIDIA Sentry</strong> — um monitor contínuo <strong>out-of-band rodando diretamente em silício</strong> nas DPUs <strong>NVIDIA BlueField-4</strong> (via <strong>NVIDIA DOCA</strong>) junto à infraestrutura <strong>NVIDIA Vera</strong>:</p>
+<p>[[MEDIA:diagram-02-openshell-sentry-defense-in-depth.png]]</p>
+<p>Por que o <strong>Sentry</strong> chama tanta atenção em ambientes altamente regulados? Porque ele opera <strong>fisicamente fora do sistema operacional do host</strong> onde o agente roda: inspeciona telemetria confiável (<em>Prompts, Tools, Data, Models e Policies</em>) sem roubar compute da aplicação e consegue colocar um agente anômalo em <strong>quarentena em milissegundos</strong> diretamente no hardware.</p>
+<hr>
+<h2>4. NVIDIA Nemotron + Microsoft Foundry: onde os dois ecossistemas se encontram na prática</h2>
+<p>Agora vem a ponte prática que une a novidade da NVIDIA diretamente à sua stack <strong>Microsoft Azure</strong>: <strong>como usar a família NVIDIA Nemotron dentro do Microsoft Foundry junto com o OpenShell?</strong></p>
+<p>A família <strong>NVIDIA Nemotron</strong> evoluiu para modelos <em>open-weights</em> de raciocínio e agentes baseados em <strong>arquiteturas híbridas (Mamba-2 + Attention + Mixture-of-Experts / MoE)</strong>, com suporte a <strong>rastreamento de raciocínio configurável</strong> (você pode ligar o <em>reasoning</em> para tarefas complexas e desligar para respostas de baixa latência), <strong>Multi-Token Prediction (MTP)</strong> e quantização otimizada (como <strong>NVFP4</strong>).</p>
+<p>Dentro do <strong>Microsoft Foundry (Azure AI Foundry)</strong>, modelos Nemotron ficam disponíveis no <strong>Model Catalog</strong> empacotados como microserviços <strong>NVIDIA NIM</strong> prontos para rodar sobre GPUs Azure com governança de VNet, Private Link e Entra ID.</p>
+<h3>Qual modelo Nemotron escolher no Microsoft Foundry?</h3>
+<p>[[MEDIA:table-01-comparativo.png]]</p>
+<h3>A arquitetura prática: OpenShell Sandbox + Nemotron no Microsoft Foundry</h3>
+<p>Veja como as peças se encaixam em produção sem expor nenhuma credencial do Azure ao agente:</p>
+<p>[[MEDIA:diagram-03-openshell-nemotron-foundry-flow.png]]</p>
+<hr>
+<h2>5. Mão na Massa: testando o confinamento + Nemotron no Foundry</h2>
+<p>Veja no terminal abaixo o contraste prático entre uma tentativa de exfiltração bloqueada pelo OpenShell (<code>default-deny</code>) e uma chamada autorizada ao <strong>NVIDIA Nemotron</strong> no <strong>Microsoft Foundry</strong> com injeção de credenciais fora do sandbox:</p>
+<p>[[MEDIA:demo-02-openshell-nemotron-terminal.gif]]</p>
+<h3>1. Quickstart oficial do OpenShell (Linux / macOS / WSL2)</h3>
+<pre><code>curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh | sh
+openshell sandbox create --name sre-agent</code></pre>
+<h3>2. Exemplo conceitual em Python dentro do Sandbox (<code>examples/openshell_nemotron_foundry.py</code>)</h3>
+<p>Repare que o código dentro do sandbox usa o SDK padrão <code>openai</code> apontando para o endpoint aprovado, <strong>sem carregar nenhuma chave real do Azure/Foundry nas variáveis de ambiente do container</strong>:</p>
+<pre><code>import os
+from openai import OpenAI
+
+# O OpenShell Gateway valida o destino na allowlist de egress
+# e injeta a credencial real apenas na requisição autorizada.
+client = OpenAI(
+    base_url=os.environ.get(
+        &quot;OPENSHELL_INFERENCE_URL&quot;,
+        &quot;https://&lt;seu-nemotron-nim&gt;.eastus2.inference.ml.azure.com/v1&quot;,
+    ),
+    api_key=os.environ.get(&quot;OPENSHELL_PLACEHOLDER_KEY&quot;, &quot;openshell-managed-credential&quot;),
+)
+
+response = client.chat.completions.create(
+    model=os.environ.get(&quot;NEMOTRON_MODEL&quot;, &quot;nvidia/nemotron-3-super&quot;),
+    messages=[
+        {
+            &quot;role&quot;: &quot;system&quot;,
+            &quot;content&quot;: &quot;Você é um agente SRE/AppSec operando em um sandbox Zero-Trust OpenShell.&quot;,
+        },
+        {
+            &quot;role&quot;: &quot;user&quot;,
+            &quot;content&quot;: &quot;Liste 3 controles práticos para impedir exfiltração de credenciais em agentes no AKS.&quot;,
+        },
+    ],
+    temperature=0.3,
+    max_tokens=350,
+)
+
+print(response.choices[0].message.content)</code></pre>
+<hr>
+<h2>6. 3 usos práticos imediatos para levar ao seu time</h2>
+<ol><li><strong>Coding Agents corporativos sem medo de vazamento:</strong> rodar agentes como Codex, OpenCode ou Copilot CLI sobre repositórios privados em clusters AKS, liberando egress <strong>apenas</strong> para GitHub/GitLab interno, registry de pacotes corporativo e o endpoint Nemotron no Microsoft Foundry.</li><li><strong>Triagem automatizada de incidentes SRE (Multi-Agente):</strong> um <strong>UX Agent</strong> leve (rodando <strong>Nemotron Nano</strong>) conversa com o time no Slack/Teams, enquanto um worker isolado no <strong>OpenShell</strong> consulta logs internos e abre PRs de correção auditados com <strong>Nemotron Super/Ultra</strong>.</li><li><strong>Pipelines RAG seguros para setores regulados:</strong> usar <strong>Nemotron Parse NIM</strong> para extrair tabelas complexas de documentos sensíveis no Azure, combinando <strong>Nemotron Content Safety</strong> + <strong>Foundry IQ</strong> + confinamento <strong>OpenShell</strong> para garantir que nenhum dado saia da VNet corporativa.</li></ol>
+<p>Todo o código e os diagramas desta edição estão abertos no repositório da série:</p>
+<ul><li><strong>GitHub:</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia">https://github.com/ReiJr/blog-azure-nvidia-ia</a></li><li><strong>Blog Hashnode:</strong> <a href="https://azure-nvidia-ai.hashnode.dev/">https://azure-nvidia-ai.hashnode.dev/</a></li></ul>
+<hr>
+<h2>Vamos conversar?</h2>
+<p>Segurança de agentes é provavelmente o tema que mais vai definir quem consegue ir de piloto para produção em 2026/2027.</p>
+<p>Me conta nos comentários:</p>
+<ol><li><strong>Hoje, como o seu time isola credenciais e tráfego de rede (egress) quando um agente executa código ou chama APIs?</strong></li><li><strong>Entre o Agent Sandbox no AKS (que vimos na Edição #01) e o runtime open-source NVIDIA OpenShell (CNCF), qual camada faz mais sentido para o cenário da sua empresa hoje?</strong></li><li><strong>Você já testou algum modelo da família NVIDIA Nemotron (Ultra, Super, Nano ou Parse) no Microsoft Foundry?</strong> Como foi a experiência de custo vs. qualidade?</li></ol>
+<p>Deixe sua dúvida ou caso real nos comentários — quem sabe ele vira o tema prático da próxima edição!</p>
+<hr>
+<h2>Fontes e Referências Oficiais</h2>
+<ul><li><strong>GitHub — NVIDIA OpenShell Research Journal:</strong> <a href="https://github.com/NVIDIA/OpenShell-Research">https://github.com/NVIDIA/OpenShell-Research</a></li><li><strong>GitHub — OpenShell Runtime (CNCF / Apache 2.0):</strong> <a href="https://github.com/ai-openshell/openshell">https://github.com/ai-openshell/openshell</a></li><li><strong>NVIDIA Docs — OpenShell Documentation &amp; Architecture:</strong> <a href="https://docs.nvidia.com/openshell/latest/index.html">https://docs.nvidia.com/openshell/latest/index.html</a></li><li><strong>NVIDIA Build — Catálogo de Modelos NVIDIA Nemotron &amp; NIMs:</strong> <a href="https://build.nvidia.com/">https://build.nvidia.com/</a></li><li><strong>Microsoft Azure — Microsoft Foundry (Model Catalog &amp; Agents):</strong> <a href="https://azure.microsoft.com/en-us/products/ai-foundry/">https://azure.microsoft.com/en-us/products/ai-foundry/</a></li><li><strong>Repositório da Série (código, diagramas e templates):</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia">https://github.com/ReiJr/blog-azure-nvidia-ia</a></li></ul>
