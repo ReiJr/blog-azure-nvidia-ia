@@ -1,0 +1,71 @@
+# Exemplo 02B — NVIDIA GPU Operator: MIG (Multi-Instance GPU) Estratégia Mixed em A100/H100 (80GB)
+# Recomendado para: PRODUÇÃO MULTI-TENANT, compliance rigoroso e SLA previsível.
+# Cada partição MIG possui Streaming Multiprocessors (SMs), cache L2 e VRAM fisicamente isolados.
+#
+# Pré-requisito no nó A100/H100 gerenciado pelo GPU Operator:
+#   kubectl label nodes <node-name> nvidia.com/mig.config=all-balanced --overwrite
+#   (perfil all-balanced em A100 80GB: 2x 1g.10gb + 1x 2g.20gb + 1x 3g.40gb)
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: guardrail-classifier-prod
+  namespace: ai-prod
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: guardrail-classifier-prod
+  template:
+    metadata:
+      labels:
+        app: guardrail-classifier-prod
+    spec:
+      tolerations:
+        - key: "sku"
+          operator: "Equal"
+          value: "gpu"
+          effect: "NoSchedule"
+      containers:
+        - name: content-safety-nim
+          image: nvcr.io/nim/nvidia/nemotron-content-safety:latest
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              # Isolamento físico: 10 GB VRAM dedicados, zero "noisy neighbor"
+              nvidia.com/mig-1g.10gb: 1
+              memory: "16Gi"
+              cpu: "4"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-rag-api-prod
+  namespace: ai-prod
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-rag-api-prod
+  template:
+    metadata:
+      labels:
+        app: llm-rag-api-prod
+    spec:
+      tolerations:
+        - key: "sku"
+          operator: "Equal"
+          value: "gpu"
+          effect: "NoSchedule"
+      containers:
+        - name: llm-inference
+          image: vllm/vllm-openai:latest
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              # Isolamento físico: metade da GPU A100 80GB (40 GB VRAM dedicados)
+              nvidia.com/mig-3g.40gb: 1
+              memory: "48Gi"
+              cpu: "8"

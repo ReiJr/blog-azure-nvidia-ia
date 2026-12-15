@@ -1,0 +1,91 @@
+# Exemplo 03B — Regras Prometheus (PromQL) de SRE & FinOps para GPUs NVIDIA no AKS
+# Compatível com Azure Monitor Managed Prometheus Rule Groups e kube-prometheus-stack.
+
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aks-nvidia-gpu-finops-sre
+  namespace: monitoring
+  labels:
+    role: alert-rules
+    platform: azure-nvidia-ai
+spec:
+  groups:
+    - name: nvidia-gpu-finops
+      interval: 1m
+      rules:
+        # 1. Alerta FinOps: GPU alocada mas praticamente ociosa (> 30 min com < 5% de compute)
+        - alert: GPUIdleWasteHigh
+          expr: avg by (node, gpu, modelName) (DCGM_FI_DEV_GPU_UTIL) < 5
+          for: 30m
+          labels:
+            severity: warning
+            category: finops
+          annotations:
+            summary: "GPU ociosa detectada no nó {{ $labels.node }} ({{ $labels.modelName }})"
+            description: >
+              A GPU {{ $labels.gpu }} no nó {{ $labels.node }} está com menos de 5% de utilização
+              há mais de 30 minutos. Avalie KEDA scale-to-zero, Time-Slicing (dev) ou desalocação do Workspace KAITO.
+
+        # 2. Alerta FinOps: VRAM subutilizada em GPU cara (ex: A100/H100 usando < 25% da VRAM)
+        - alert: GPUUnderutilizedVRAMCandidateForMIG
+          expr: >
+            (
+              DCGM_FI_DEV_FB_USED
+              / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)
+            ) < 0.25
+            and on(node, gpu) DCGM_FI_DEV_GPU_UTIL > 5
+          for: 2h
+          labels:
+            severity: info
+            category: finops
+          annotations:
+            summary: "Candidata a particionamento MIG/Time-Slicing no nó {{ $labels.node }}"
+            description: >
+              A GPU {{ $labels.gpu }} está ativa mas consome menos de 25% da VRAM há mais de 2 horas.
+              Considere particionar via MIG (produção) ou Time-Slicing (dev/QA).
+
+    - name: nvidia-gpu-sre-reliability
+      interval: 30s
+      rules:
+        # 3. Risco iminente de OOM (KV-Cache ou batch burst)
+        - alert: GPUVRAMSaturationCritical
+          expr: >
+            (
+              DCGM_FI_DEV_FB_USED
+              / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)
+            ) > 0.92
+          for: 5m
+          labels:
+            severity: critical
+            category: sre
+          annotations:
+            summary: "VRAM acima de 92% no nó {{ $labels.node }} (GPU {{ $labels.gpu }})"
+            description: >
+              Risco elevado de CUDA OutOfMemoryError. Revise gpu-memory-utilization no vLLM
+              ou acione scale-out do pool de inferência.
+
+        # 4. Erro de hardware / driver NVIDIA (Xid Error) -> requer investigação ou cordon/drain
+        - alert: GPUXidHardwareErrorDetected
+          expr: increase(DCGM_FI_DEV_XID_ERRORS[5m]) > 0
+          for: 1m
+          labels:
+            severity: critical
+            category: hardware
+          annotations:
+            summary: "Erro NVIDIA Xid detectado no nó {{ $labels.node }}"
+            description: >
+              Foram registrados erros Xid na GPU {{ $labels.gpu }} nos últimos 5 minutos.
+              Inspecione dmesg/nvidia-smi e avalie cordon + drain preventivo do nó no AKS.
+
+        # 5. Sobreaquecimento / Thermal Throttling
+        - alert: GPUThermalThrottlingRisk
+          expr: DCGM_FI_DEV_GPU_TEMP > 82
+          for: 5m
+          labels:
+            severity: warning
+            category: hardware
+          annotations:
+            summary: "Temperatura elevada ({{ $value }}°C) na GPU {{ $labels.gpu }} ({{ $labels.node }})"
+            description: >
+              Acima de 82°C a GPU pode sofrer thermal throttling e degradar TTFT/TPOT.

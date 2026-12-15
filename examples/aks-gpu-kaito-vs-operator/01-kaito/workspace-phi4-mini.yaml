@@ -1,0 +1,25 @@
+# Exemplo 01A — KAITO Workspace básico (kaito.sh/v1beta1) no AKS
+# Pré-requisito: az aks update -g <rg> -n <aks> --enable-ai-toolchain-operator
+#
+# O KAITO:
+# 1) Provisiona automaticamente a VM GPU (via Karpenter / NAP) compatível com o preset;
+# 2) Sobe o runtime vLLM otimizado para o modelo Phi-4 Mini;
+# 3) Expõe um Service Kubernetes com API compatível com OpenAI (/v1/chat/completions).
+
+apiVersion: kaito.sh/v1beta1
+kind: Workspace
+metadata:
+  name: workspace-phi-4-mini
+  namespace: ai-inference
+  labels:
+    finops.azure-nvidia.io/owner: platform-ai
+    finops.azure-nvidia.io/environment: staging
+resource:
+  instanceType: "Standard_NC24ads_A100_v4"
+  count: 1
+  labelSelector:
+    matchLabels:
+      apps: phi-4-mini
+inference:
+  preset:
+    name: "microsoft/Phi-4-mini-instruct"

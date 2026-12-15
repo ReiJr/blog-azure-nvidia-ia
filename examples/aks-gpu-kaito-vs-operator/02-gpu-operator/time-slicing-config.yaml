@@ -1,0 +1,56 @@
+# Exemplo 02A — NVIDIA GPU Operator: Time-Slicing (4 réplicas lógicas por GPU física)
+# Recomendado para: ambientes de DEV, QA, notebooks interativos, embeddings leves e cargas bursty.
+# ATENÇÃO: Time-Slicing compartilha ciclos de computação via context-switching, mas NÃO isola VRAM
+# nem falhas em hardware. Um pod que estourar VRAM pode derrubar vizinhos na mesma GPU.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: time-slicing-config
+  namespace: gpu-operator
+data:
+  any: |-
+    version: v1
+    flags:
+      migStrategy: none
+    sharing:
+      timeSlicing:
+        renameByDefault: false
+        failRequestsGreaterThanOne: true
+        resources:
+          - name: nvidia.com/gpu
+            replicas: 4
+---
+# Exemplo de Deployment leve consumindo 1 fatia lógica (1/4 de Time-Slicing)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embeddings-worker-dev
+  namespace: ai-dev
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: embeddings-worker-dev
+  template:
+    metadata:
+      labels:
+        app: embeddings-worker-dev
+    spec:
+      tolerations:
+        - key: "sku"
+          operator: "Equal"
+          value: "gpu"
+          effect: "NoSchedule"
+      containers:
+        - name: embeddings-server
+          image: nvcr.io/nvidia/pytorch:25.01-py3
+          command: ["python3", "-c", "import time, torch; print('CUDA:', torch.cuda.is_available()); time.sleep(3600)"]
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+              memory: "8Gi"
+              cpu: "2"
+            requests:
+              memory: "4Gi"
+              cpu: "1"

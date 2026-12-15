@@ -1,0 +1,188 @@
+<p>Uma das descobertas mais rápidas — e mais caras — de qualquer time que leva modelos de IA <em>open-weights</em> ou agentes customizados para o <strong>Azure Kubernetes Service (AKS)</strong> é que <strong>subir o primeiro pod com GPU é a parte fácil</strong>. O problema real começa na semana seguinte, quando a fatura chega e o time descobre três dores clássicas de plataforma:</p>
+<ol><li><strong>GPUs gigantes rodando com 15% de VRAM usada</strong> porque o Kubernetes, por padrão, aloca a GPU inteira no modelo 1:1 (<em>1 Pod = 1 GPU física</em>);</li><li><strong>Ambientes de Dev e Staging queimando milhares de dólares à noite e nos finais de semana</strong> sem <em>scale-to-zero</em>;</li><li><strong>Cegueira operacional (SRE/FinOps):</strong> <code>kubectl top nodes</code> não enxerga utilização de compute da GPU, pressão de VRAM (<em>KV-Cache</em>), temperatura nem erros silenciosos de hardware (<strong>NVIDIA Xid</strong>).</li></ol>
+<p>Nesta <strong>Edição #03</strong>, vamos colocar lado a lado os <strong>3 caminhos oficiais para operar GPUs NVIDIA no AKS</strong> — <strong>AKS Managed GPU Pools</strong>, <strong>KAITO (AI Toolchain Operator)</strong> e <strong>NVIDIA GPU Operator</strong> — e percorrer <strong>5 situações reais de produção</strong>, com manifestos YAML, queries PromQL, KEDA <em>scale-to-zero</em> e um <strong>auditor CLI FinOps em Python</strong> prontos no nosso repositório.</p>
+<hr>
+<h2>1. Os 3 caminhos para rodar GPUs NVIDIA no AKS (e quando combinar)</h2>
+<p>Muita gente trata <strong>KAITO</strong> e <strong>NVIDIA GPU Operator</strong> como concorrentes diretos, mas eles atacam camadas diferentes da pilha de plataforma:</p>
+<p>[[MEDIA:diagram-01-aks-gpu-decision-architecture.png]]</p>
+<h3>Resumo executivo de decisão</h3>
+<p>[[MEDIA:table-01-comparativo.png]]</p>
+<blockquote><p><strong>Dica de arquitetura:</strong> você <strong>não precisa escolher apenas um para o cluster inteiro</strong>. Em plataformas maduras de AKS, é perfeitamente válido usar <strong>KAITO</strong> para servir LLMs <em>open-weights</em> rapidamente em um conjunto de nós e <strong>NVIDIA GPU Operator</strong> em pools dedicados de alta densidade (Time-Slicing em dev/QA ou MIG em produção multi-tenant).</p></blockquote>
+<hr>
+<h2>2. Situação Real #1 — Time enxuto precisando subir um LLM Open-Weight em minutos (KAITO)</h2>
+<p><strong>Contexto:</strong> sua squad de produto precisa validar um modelo aberto (como <strong>Phi-4 Mini</strong>, <strong>Llama</strong> ou <strong>Qwen</strong>) dentro da VNet corporativa, sem expor dados sensíveis a APIs externas e sem passar dias montando Dockerfile, CUDA, engine vLLM e Node Pools manualmente.</p>
+<p>Com o <strong>KAITO</strong> habilitado como add-on gerenciado no AKS:</p>
+<pre><code>az aks update \
+  --resource-group rg-ai-platform \
+  --name aks-ai-prod \
+  --enable-ai-toolchain-operator</code></pre>
+<p>Em vez de escrever dezenas de manifestos, você declara um único recurso <code>Workspace</code> (<code>kaito.sh/v1beta1</code>) e — para produção — acopla um <code>ConfigMap</code> de tuning do <strong>vLLM</strong> ativando <strong>Prefix Caching</strong> e controlando <code>gpu-memory-utilization</code> para evitar OOM de <em>KV-Cache</em>:</p>
+<pre><code># examples/aks-gpu-kaito-vs-operator/01-kaito/workspace-custom-vllm-tuning.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vllm-finops-inference-params
+  namespace: ai-inference
+data:
+  inference_config.yaml: |
+    vllm:
+      max-model-len: 16384
+      gpu-memory-utilization: 0.88
+      enable-prefix-caching: true
+      max-num-seqs: 64
+      dtype: bfloat16
+---
+apiVersion: kaito.sh/v1beta1
+kind: Workspace
+metadata:
+  name: workspace-phi-4-mini-tuned
+  namespace: ai-inference
+  labels:
+    finops.azure-nvidia.io/owner: platform-ai
+    finops.azure-nvidia.io/cost-center: genai-core
+resource:
+  instanceType: &quot;Standard_NC24ads_A100_v4&quot;
+  count: 1
+  labelSelector:
+    matchLabels:
+      apps: phi-4-mini-tuned
+inference:
+  preset:
+    name: &quot;microsoft/Phi-4-mini-instruct&quot;
+  config: &quot;vllm-finops-inference-params&quot;</code></pre>
+<p><strong>O que acontece nos bastidores:</strong> o controller do KAITO calcula a demanda do modelo, aciona o provisionador de nós (<strong>Karpenter / NAP</strong>), inicializa o servidor <strong>vLLM</strong> com <em>PagedAttention</em> e expõe um Service interno compatível com a API OpenAI (<code>/v1/chat/completions</code>).</p>
+<hr>
+<h2>3. Situações Reais #2 e #3 — Time-Slicing em Dev/QA vs. MIG em Produção Multi-Tenant</h2>
+<p>Agora imagine outra cena muito comum: você tem uma <strong>A100 80GB</strong> rodando um classificador de <em>guardrail</em> que consome apenas <strong>8 GB de VRAM</strong> — ou um time de 4 engenheiros em Dev precisando rodar notebooks e embeddings ao mesmo tempo em uma <strong>T4</strong>.</p>
+<p>Alocar 1 GPU física para cada pod explode o orçamento. Mas escolher a técnica errada de compartilhamento pode derrubar produção. Veja a diferença física dentro da placa:</p>
+<p>[[MEDIA:diagram-02-gpu-sharing-mig-vs-timeslicing.png]]</p>
+<h3>Regra de ouro antes de instalar o NVIDIA GPU Operator no AKS</h3>
+<p>Se você quer usar o <strong>NVIDIA GPU Operator</strong> para controlar <strong>Time-Slicing</strong> ou perfis <strong>MIG dinâmicos</strong>, <strong>sempre crie o node pool com <code>--gpu-driver none</code></strong>. Esse detalhe simples evita um dos problemas de <em>troubleshooting</em> mais comuns no AKS (conflito entre o driver pré-instalado na imagem do nó e o <code>driver-daemonset</code> do GPU Operator):</p>
+<pre><code># 1. Node pool sem drivers gerenciados pelo AKS
+az aks nodepool add \
+  --resource-group rg-ai-platform \
+  --cluster-name aks-ai-prod \
+  --name gput4dev \
+  --node-count 1 \
+  --node-vm-size Standard_NC4as_T4_v3 \
+  --node-taints sku=gpu:NoSchedule \
+  --gpu-driver none
+
+# 2. Instalar NVIDIA GPU Operator via Helm
+helm repo add nvidia https://helm.ngc.nvidia.com/nvidia
+helm repo update
+
+helm install gpu-operator nvidia/gpu-operator \
+  --namespace gpu-operator \
+  --create-namespace \
+  --wait</code></pre>
+<h3>Situação Real #2 — Consolidando Dev/QA com Time-Slicing (até 75% menos VMs)</h3>
+<p>Em ambientes não-produtivos (ou cargas leves/intermitentes como embeddings em batch), configuramos <strong>4 réplicas lógicas por GPU física</strong> (<code>examples/aks-gpu-kaito-vs-operator/02-gpu-operator/time-slicing-config.yaml</code>):</p>
+<pre><code>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: time-slicing-config
+  namespace: gpu-operator
+data:
+  any: |-
+    version: v1
+    flags:
+      migStrategy: none
+    sharing:
+      timeSlicing:
+        renameByDefault: false
+        failRequestsGreaterThanOne: true
+        resources:
+          - name: nvidia.com/gpu
+            replicas: 4</code></pre>
+<p>Aplicamos o patch na <code>ClusterPolicy</code>:</p>
+<pre><code>kubectl apply -f examples/aks-gpu-kaito-vs-operator/02-gpu-operator/time-slicing-config.yaml
+
+kubectl patch clusterpolicies.nvidia.com/cluster-policy \
+  --type merge \
+  -p &#x27;{&quot;spec&quot;: {&quot;devicePlugin&quot;: {&quot;config&quot;: {&quot;name&quot;: &quot;time-slicing-config&quot;, &quot;default&quot;: &quot;any&quot;}}}}&#x27;</code></pre>
+<blockquote><p><strong>Cuidado SRE:</strong> <code>failRequestsGreaterThanOne: true</code> impede que um único pod peça <code>nvidia.com/gpu: 2</code> em uma placa fatiada por Time-Slicing (o que geraria comportamento inesperado). E lembre-se: <strong>não use Time-Slicing para workloads críticos multi-tenant</strong>, pois um pod vazando VRAM derruba os vizinhos.</p></blockquote>
+<h3>Situação Real #3 — Produção Multi-Tenant com Isolamento Físico (MIG <code>mixed</code> em A100/H100)</h3>
+<p>Quando <strong>SLA previsível, compliance e isolamento real</strong> são obrigatórios (ex.: bancos, saúde, SaaS B2B), entramos com <strong>MIG (Multi-Instance GPU)</strong>. Em uma única <strong>A100 80GB</strong> configurada com <code>nvidia.com/mig.config=all-balanced</code>, particionamos o silício fisicamente em fatias com <strong>SMs, cache L2 e VRAM dedicados</strong>:</p>
+<ul><li><strong>2x <code>nvidia.com/mig-1g.10gb</code></strong> -&gt; <em>Content Safety NIM</em> (guardrail) + serviço de <em>Embeddings</em></li><li><strong>1x <code>nvidia.com/mig-2g.20gb</code></strong> -&gt; <em>Nemotron Nano</em> para triagem/roteamento rápido</li><li><strong>1x <code>nvidia.com/mig-3g.40gb</code></strong> -&gt; <em>LLM RAG Principal</em> em produção</li></ul>
+<p>No manifesto do pod, você solicita exatamente a partição física desejada (<code>examples/aks-gpu-kaito-vs-operator/02-gpu-operator/mig-mixed-workload-example.yaml</code>):</p>
+<pre><code>resources:
+  limits:
+    nvidia.com/mig-1g.10gb: 1   # 10 GB VRAM + SMs fisicamente isolados (zero noisy neighbor)
+    memory: &quot;16Gi&quot;
+    cpu: &quot;4&quot;</code></pre>
+<hr>
+<h2>4. Situação Real #4 — Observabilidade SRE &amp; FinOps com DCGM + Azure Managed Prometheus</h2>
+<p>Sem telemetria de GPU por pod/namespace, qualquer discussão de FinOps vira achismo. A peça-chave aqui é conectar o <strong>NVIDIA DCGM Exporter</strong> diretamente ao <strong>Azure Monitor Managed Service for Prometheus</strong> e ao <strong>Azure Managed Grafana</strong>:</p>
+<p>[[MEDIA:diagram-03-dcgm-finops-observability-pipeline.png]]</p>
+<h3>Passo 1 — Habilitar o scrape do <code>dcgm-exporter</code> com keep-list (evitando explosão de custo de métricas!)</h3>
+<p>No namespace <code>kube-system</code>, aplicamos o <code>ama-metrics-settings-configmap</code> (<code>examples/aks-gpu-kaito-vs-operator/03-observability-finops/ama-metrics-dcgm-configmap.yaml</code>):</p>
+<pre><code>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ama-metrics-settings-configmap
+  namespace: kube-system
+data:
+  schema-version: v1
+  config-version: ver1
+  default-scrape-settings-enabled: |-
+    dcgmexporter = true
+  default-targets-metrics-keep-list: |-
+    dcgmexporter = &quot;DCGM_FI_DEV_GPU_UTIL|DCGM_FI_DEV_MEM_COPY_UTIL|DCGM_FI_DEV_FB_USED|DCGM_FI_DEV_FB_FREE|DCGM_FI_DEV_GPU_TEMP|DCGM_FI_DEV_POWER_USAGE|DCGM_FI_DEV_XID_ERRORS|DCGM_FI_DEV_CLOCK_THROTTLE_REASONS|DCGM_FI_PROF_GR_ENGINE_ACTIVE&quot;
+  default-targets-scrape-interval-settings: |-
+    dcgmexporter = &quot;30s&quot;</code></pre>
+<h3>Passo 2 — As 4 queries PromQL que todo time de AI Platform precisa em produção</h3>
+<p>Todas estão prontas em formato <code>PrometheusRule</code> em <code>examples/aks-gpu-kaito-vs-operator/03-observability-finops/prometheus-gpu-finops-alerts.yaml</code>:</p>
+<ol><li><strong>GPU ociosa queimando orçamento (FinOps):</strong></li></ol>
+<pre><code>   avg by (node, gpu, modelName) (DCGM_FI_DEV_GPU_UTIL) &lt; 5</code></pre>
+<p><em>(Disparar se ficar &gt; 30 min assim -&gt; candidata imediata a KEDA scale-to-zero.)</em></p>
+<ol><li><strong>GPU cara subutilizada em VRAM (candidata a MIG/Time-Slicing):</strong></li></ol>
+<pre><code>   (DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)) &lt; 0.25
+   and on(node, gpu) DCGM_FI_DEV_GPU_UTIL &gt; 5</code></pre>
+<ol><li><strong>Saturação crítica de VRAM / KV-Cache (SRE):</strong></li></ol>
+<pre><code>   # Para workloads gerais (não-vLLM):
+   (DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)) &gt; 0.92
+
+   # Para workloads vLLM / KAITO (dica de ouro de produção!):
+   avg by (namespace, pod) (vllm:kv_cache_usage_perc) &gt; 0.90</code></pre>
+<p><em>(Atenção: o <strong>vLLM pré-aloca</strong> a memória da GPU até <code>gpu-memory-utilization</code> na inicialização! Por isso, em pods vLLM saudáveis, <code>DCGM_FI_DEV_FB_USED</code> fica colado em 88–90% mesmo sem carga. Use <code>vllm:kv_cache_usage_perc</code> para medir pressão real de KV-Cache, e combine <code>DCGM_FI_DEV_GPU_UTIL &lt; 5</code> com <code>vllm:num_requests_running == 0</code> para diferenciar uma GPU <strong>carregada e ociosa</strong> de uma GPU <strong>vazia</strong>.)</em></p>
+<ol><li><strong>Erro de hardware / driver NVIDIA Xid e Throttling portátil (SRE preventivo):</strong></li></ol>
+<pre><code>   increase(DCGM_FI_DEV_XID_ERRORS[5m]) &gt; 0</code></pre>
+<p><em>(Erros Xid costumam anteceder falhas intermitentes de inferência — acione <code>kubectl cordon</code> + <code>drain</code> preventivo do nó. E, para detectar thermal/hardware throttling de forma portátil entre SKUs T4, A100 e H100, use o bitmask <code>DCGM_FI_DEV_CLOCK_THROTTLE_REASONS</code> em vez de depender só de um limite fixo de temperatura em °C.)</em></p>
+<h3>Passo 3 — Visualizando FinOps e Saúde MIG no Azure Managed Grafana</h3>
+<p>Métricas soltas no Prometheus ainda não convencem diretoria nem aceleram tomada de decisão no plantão. Por isso, incluímos no repositório um <strong>Dashboard JSON pronto para importar no Azure Managed Grafana</strong> (<code>examples/aks-gpu-kaito-vs-operator/03-observability-finops/grafana-aks-gpu-finops-dashboard.json</code>), estruturado em duas visões complementares:</p>
+<ol><li><strong>Visão Executiva FinOps (Custo, Ociosidade e Economia Potencial):</strong> mostra em uma única tela o gasto mensal estimado por node pool, o <em>flatline</em> de GPUs ociosas (<code>&lt; 5%</code>), a taxa de VRAM alocada e a recomendação arquitetural por SKU:</li></ol>
+<p>[[MEDIA:grafana-01-finops-overview-dashboard.png]]</p>
+<ol><li><strong>Visão de Engenharia MIG &amp; Confiabilidade SRE:</strong> quebra a utilização por <strong>partição física MIG (<code>GPU_I_PROFILE</code>)</strong>, acompanha a saturação do <em>KV-Cache</em>/VRAM frente ao limite crítico de 92%, monitora temperatura (°C) e lista os alertas ativos do <code>PrometheusRule</code>:</li></ol>
+<p>[[MEDIA:grafana-02-mig-sre-health-dashboard.png]]</p>
+<blockquote><p><strong>Como importar no seu Azure Managed Grafana:</strong> abra <strong>Dashboards → New → Import</strong>, faça upload do arquivo <code>grafana-aks-gpu-finops-dashboard.json</code> e selecione o seu data source do <strong>Azure Monitor Managed Service for Prometheus</strong>.</p></blockquote>
+<hr>
+<h2>5. Situação Real #5 — Scale-to-Zero com KEDA + Auditoria FinOps Automatizada</h2>
+<p>Em workloads internos (copilotos de expediente comercial, pipelines de staging ou processamento noturno), deixar uma <strong>A100 (~US$ 2.679/mês)</strong> ou <strong>H100 (~US$ 5.095/mês)</strong> ligada 24x7 desperdiça até <strong>70% do budget</strong>.</p>
+<p>Combinando <strong>KEDA</strong> (lendo métricas <code>vllm:num_requests_running + vllm:num_requests_waiting</code> do Prometheus com <code>idleReplicaCount: 0</code> e <code>cooldownPeriod: 900</code>) ao <strong>Cluster Autoscaler / Karpenter (NAP)</strong>, os pods zeram fora de uso e a VM GPU é desalocada automaticamente (<code>examples/aks-gpu-kaito-vs-operator/03-observability-finops/keda-scale-to-zero-gpu.yaml</code>).</p>
+<h3>Mão na Massa: rodando o Auditor FinOps &amp; SRE localmente</h3>
+<p>Criamos um script CLI open-source em Python (<code>examples/aks-gpu-kaito-vs-operator/04-finops-calculator/gpu_finops_audit.py</code>) que lê o Prometheus / Azure Managed Prometheus real (ou roda com <code>--demo</code> sem precisar provisionar nenhuma GPU) e cruza <strong>DCGM + SKUs Azure</strong> para apontar exatamente onde há dinheiro parado ou risco de incidente:</p>
+<p>[[MEDIA:demo-03-gpu-finops-audit-terminal.gif]]</p>
+<p>Para testar na sua máquina em 5 segundos:</p>
+<pre><code>git clone https://github.com/ReiJr/blog-azure-nvidia-ia.git
+cd blog-azure-nvidia-ia
+python examples/aks-gpu-kaito-vs-operator/04-finops-calculator/gpu_finops_audit.py --demo</code></pre>
+<p>E para auditar seu cluster AKS real (gerando até tabela Markdown pronta para relatório executivo com <code>--markdown</code>):</p>
+<pre><code>python examples/aks-gpu-kaito-vs-operator/04-finops-calculator/gpu_finops_audit.py \
+  --prometheus-url &quot;https://&lt;seu-workspace&gt;.prometheus.monitor.azure.com&quot; \
+  --bearer-token &quot;$AZURE_PROM_TOKEN&quot; \
+  --markdown</code></pre>
+<hr>
+<h2>6. De artigo para contribuição Open Source na comunidade</h2>
+<p>Uma meta importante desta série é não ficar só na teoria: <strong>parte dos manifestos, regras PromQL, dashboard Grafana e o auditor CLI desta edição já foram submetidos oficialmente como contribuição aberta à comunidade CNCF / Microsoft AKS</strong> no repositório <strong><code>kaito-project/kaito-cookbook</code></strong> (<a href="https://github.com/kaito-project/kaito-cookbook/issues/14">Issue #14</a> e <a href="https://github.com/kaito-project/kaito-cookbook/pull/15">PR #15</a>) — já incorporando feedback real da comunidade sobre pré-alocação de KV-Cache no vLLM e throttling portátil via <code>DCGM_FI_DEV_CLOCK_THROTTLE_REASONS</code>.</p>
+<p>Todos os manifestos, alertas, dashboard Grafana, scripts e o guia de testes estão abertos no repositório:</p>
+<ul><li><strong>PR oficial no KAITO Cookbook (CNCF):</strong> <a href="https://github.com/kaito-project/kaito-cookbook/pull/15">https://github.com/kaito-project/kaito-cookbook/pull/15</a></li><li><strong>Laboratório completo desta edição:</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia/tree/main/examples/aks-gpu-kaito-vs-operator">examples/aks-gpu-kaito-vs-operator</a></li><li><strong>Repositório da Série:</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia">https://github.com/ReiJr/blog-azure-nvidia-ia</a></li><li><strong>Blog Hashnode:</strong> <a href="https://azure-nvidia-ai.hashnode.dev/">https://azure-nvidia-ai.hashnode.dev/</a></li></ul>
+<hr>
+<h2>Vamos conversar?</h2>
+<p>Operar GPUs no Kubernetes é onde <strong>AI Engineering</strong> encontra a realidade dura de <strong>SRE e FinOps</strong>.</p>
+<p>Me conta nos comentários:</p>
+<ol><li><strong>No seu cluster AKS hoje, você usa pools GPU gerenciados, KAITO ou NVIDIA GPU Operator?</strong> Já tropeçou no conflito de drivers (<code>--gpu-driver none</code>)?</li><li><strong>Qual técnica mais destravou redução de custos no seu time:</strong> Time-Slicing, MIG ou scale-to-zero com KEDA/Karpenter?</li><li><strong>Na Edição #04, vamos entrar de cabeça em Hosted Agents no BYO-AKS com Agent Sandbox (Kata microVMs) + Pod Snapshot.</strong> Qual dor operacional ou de rede privada você mais quer ver testada lá?</li></ol>
+<p>Deixe sua experiência ou dúvida nos comentários!</p>
+<hr>
+<h2>Fontes e Referências Oficiais</h2>
+<ul><li><strong>Microsoft Learn — Deploy AI models on AKS with the AI toolchain operator add-on (KAITO):</strong> <a href="https://learn.microsoft.com/en-us/azure/aks/ai-toolchain-operator">https://learn.microsoft.com/en-us/azure/aks/ai-toolchain-operator</a></li><li><strong>GitHub CNCF — KAITO (Kubernetes AI Toolchain Operator):</strong> <a href="https://github.com/kaito-project/kaito">https://github.com/kaito-project/kaito</a></li><li><strong>Microsoft Learn — Use GPUs on Azure Kubernetes Service (AKS):</strong> <a href="https://learn.microsoft.com/en-us/azure/aks/gpu-cluster">https://learn.microsoft.com/en-us/azure/aks/gpu-cluster</a></li><li><strong>Microsoft Learn — Configure scraping in Azure Monitor Managed Prometheus (<code>ama-metrics-settings-configmap</code> / DCGM):</strong> <a href="https://learn.microsoft.com/en-us/azure/azure-monitor/containers/prometheus-metrics-scrape-configuration">https://learn.microsoft.com/en-us/azure/azure-monitor/containers/prometheus-metrics-scrape-configuration</a></li><li><strong>Microsoft Learn — Create a Multi-Instance GPU (MIG) node pool on AKS:</strong> <a href="https://learn.microsoft.com/en-us/azure/aks/gpu-multi-instance">https://learn.microsoft.com/en-us/azure/aks/gpu-multi-instance</a></li><li><strong>NVIDIA Docs — NVIDIA GPU Operator (Time-Slicing &amp; MIG on Kubernetes):</strong> <a href="https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html">https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html</a></li><li><strong>GitHub — NVIDIA DCGM Exporter:</strong> <a href="https://github.com/NVIDIA/dcgm-exporter">https://github.com/NVIDIA/dcgm-exporter</a></li><li><strong>Repositório da Série (código, YAMLs, alertas PromQL e auditor FinOps):</strong> <a href="https://github.com/ReiJr/blog-azure-nvidia-ia">https://github.com/ReiJr/blog-azure-nvidia-ia</a></li></ul>

@@ -1,0 +1,28 @@
+# Exemplo 03C — KEDA ScaledObject para Scale-to-Zero de Workloads de Inferência GPU no AKS
+# Combina KEDA (zera pods quando não há fila/tráfego) com AKS Cluster Autoscaler ou Karpenter/NAP
+# (desliga a VM GPU quando o nó fica sem pods elegíveis), eliminando custo em janelas ociosas.
+
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: vllm-inference-scale-to-zero
+  namespace: ai-inference
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vllm-nemotron-nano
+  pollingInterval: 30
+  cooldownPeriod: 900          # 15 min de janela ociosa antes de escalar para 0 (evita cold-start frequente)
+  idleReplicaCount: 0          # Scale-to-zero real (libera o nó GPU para o Autoscaler/Karpenter)
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc:9090
+        metricName: vllm_requests_waiting_or_running
+        query: |
+          sum(vllm:num_requests_running{namespace="ai-inference"} + vllm:num_requests_waiting{namespace="ai-inference"})
+        threshold: "4"
+        activationThreshold: "1"
