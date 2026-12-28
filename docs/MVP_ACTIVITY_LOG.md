@@ -38,7 +38,7 @@ Registro contínuo de contribuições públicas, gratuitas e mensuráveis para a
 | **#02** | 2026-12-09 | PT-BR | NVIDIA OpenShell, Sentry e Nemotron no Microsoft Foundry (Zero-Trust Agents) | [Hashnode](https://azure-nvidia-ai.hashnode.dev/nvidia-openshell-e-nemotron-no-microsoft-foundry-seguran-a-zero-trust-para-agentes-aut-nomos-em-produ-o) / [GitHub](../posts/02-nvidia-openshell-nemotron-azure-foundry.md) | Published (Hashnode) |
 | **Special #01** | 2026-12-13 | EN | Building Open Agent Skills for Microsoft Azure AI + NVIDIA (Antigravity, Gemini CLI & Demos) | [LinkedIn](https://lnkd.in/p/dkWWGU-9) / [GitHub](../posts/extra-01-azure-nvidia-agent-skills-antigravity-gemini.md) | Published (LinkedIn) |
 | **#03** | 2026-12-15 | PT-BR | AKS + KAITO vs. NVIDIA GPU Operator: FinOps, MIG/Time-Slicing & DCGM/Grafana | [Hashnode](https://azure-nvidia-ai.hashnode.dev/aks-kaito-vs-nvidia-gpu-operator-finops-de-gpus-mig-time-slicing-e-observabilidade-dcgm-na-pr-tica) / [GitHub](../posts/03-aks-kaito-vs-nvidia-gpu-operator-finops.md) | Published |
-| **#04** | 2026-12-28 | PT-BR | Control Plane Multi-Agente no Microsoft Foundry com MCP Privado, HITL, Zero API Keys e FinOps (~R$ 15/mês) | [GitHub](../posts/04-foundry-control-plane-multiagente-mcp-hitl-finops.md) / [Lab](../examples/foundry-control-plane-hitl/) | Draft (Ready) |
+| **#04** | 2026-12-28 | PT-BR | Control Plane Multi-Agente no Microsoft Foundry com MCP Privado, HITL, Zero API Keys e FinOps (~R$ 15/mês) | [Hashnode](https://azure-nvidia-ai.hashnode.dev/foundry-control-plane-multiagente-mcp-privado-hitl-finops) / [GitHub](../posts/04-foundry-control-plane-multiagente-mcp-hitl-finops.md) | Published |
 
 ---
 

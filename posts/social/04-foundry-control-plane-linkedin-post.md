@@ -29,7 +29,7 @@ Essa série nasceu agora em dezembro junto com a comunidade da @Microsoft Brasil
 Todo o código reproduzível, o Bicep e o blueprint de HITL estão abertos no GitHub para quem quiser testar ou adaptar.
 
 Leia a Edição #04 completa no Hashnode:
-<INSERIR_LINK_HASHNODE_ED04>
+https://azure-nvidia-ai.hashnode.dev/foundry-control-plane-multiagente-mcp-privado-hitl-finops
 
 Acompanhe também pela Newsletter aqui no LinkedIn:
 https://www.linkedin.com/newsletters/azure-nvidia-ai-engineering-7534813328578076672/
