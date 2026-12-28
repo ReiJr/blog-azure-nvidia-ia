@@ -18,6 +18,9 @@ Registro contínuo de contribuições públicas, gratuitas e mensuráveis para a
 
 | Data | Repositório | Licença | Link | Descrição |
 | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-27 | `ReiJr/brasil-economia` (Portal MBC) | MIT / CC BY 4.0 | [github.com/ReiJr/brasil-economia](https://github.com/ReiJr/brasil-economia) | **Portal Movimento Brasil Conhece** ([brasilconhece.com.br](https://brasilconhece.com.br/)) em produção no **Microsoft Azure** (Bicep FinOps-first ~US$ 10–35/mês): Data Plane público (Static Web Apps + Container Apps scale-to-zero + MCP Server read-only `/mcp`), Control Plane multi-agente privado no **Microsoft Foundry** (`gpt-4.1` / `gpt-4.1-mini` + HITL Tier 0/1/2 + RBAC Managed Identity + App Configuration Free + OTel/App Insights) e simulações macro em GPU NVIDIA L4. |
+| 2026-12-15 | `ReiJr/azure-gpu-finops-mcp` | Apache 2.0 | [github.com/ReiJr/azure-gpu-finops-mcp](https://github.com/ReiJr/azure-gpu-finops-mcp) | **MCP Server** em Python (`mcp` 2.x/1.x) consultando a **Microsoft Azure Retail Prices API** ao vivo (PayG vs. Spot), auditando telemetria DCGM + vLLM KV-Cache e gerando manifestos AKS/KAITO/MIG/Time-Slicing. Pré-conectado ao `ReiJr/azure-nvidia-ai-skills`. |
+| 2026-12-15 | `ReiJr/azd-aks-kaito-finops-starter` | MIT | [github.com/ReiJr/azd-aks-kaito-finops-starter](https://github.com/ReiJr/azd-aks-kaito-finops-starter) | **Template oficial Azure Developer CLI (`azd`)** com Bicep modular (AKS + KAITO AI Toolchain Operator + Azure Monitor Managed Prometheus + Azure Managed Grafana + DCGM keep-list + Grafana FinOps JSON), pronto para submissão ao `Azure/awesome-azd`. |
 | 2026-12-12 | `ReiJr/azure-nvidia-ai-skills` | Apache 2.0 | [github.com/ReiJr/azure-nvidia-ai-skills](https://github.com/ReiJr/azure-nvidia-ai-skills) | Primeiro pacote aberto de **Agent Skills (`agentskills.io`) & Cross-Agent Plugin** unindo **Microsoft Azure AI + NVIDIA** (`aks-nvidia-gpu-finops`, `foundry-nvidia-nim`, `aks-agent-zero-trust`), compatível com Google Antigravity, Gemini CLI, GitHub Copilot, Claude Code, Cursor e Codex. |
 | 2026-12-04 | `ReiJr/blog-azure-nvidia-ia` | MIT / Open | [github.com/ReiJr/blog-azure-nvidia-ia](https://github.com/ReiJr/blog-azure-nvidia-ia) | Repositório aberto da série **Azure & NVIDIA AI Engineering** com código Python, manifestos Kubernetes/KAITO/KEDA/Prometheus, JSONs de Grafana, diagramas arquiteturais e automação de backup RSS via GitHub Actions. |
 
@@ -34,13 +37,29 @@ Registro contínuo de contribuições públicas, gratuitas e mensuráveis para a
 | **#01** | 2026-12-07 | PT-BR | Microsoft Foundry na Prática: Hosted Agents, Serverless vs. Own AKS e Azure Catalyst | [Hashnode](https://azure-nvidia-ai.hashnode.dev/microsoft-foundry-na-pr-tica-da-plataforma-aos-hosted-agents-serverless-vs-aks-e-o-potencial-do-azure-catalyst) / [LinkedIn](https://www.linkedin.com/pulse/microsoft-foundry-na-pr%25C3%25A1tica-da-plataforma-aos-hosted-reinaldo-inacio-utlqf/) | Published |
 | **#02** | 2026-12-09 | PT-BR | NVIDIA OpenShell, Sentry e Nemotron no Microsoft Foundry (Zero-Trust Agents) | [Hashnode](https://azure-nvidia-ai.hashnode.dev/nvidia-openshell-e-nemotron-no-microsoft-foundry-seguran-a-zero-trust-para-agentes-aut-nomos-em-produ-o) / [GitHub](../posts/02-nvidia-openshell-nemotron-azure-foundry.md) | Published (Hashnode) |
 | **Special #01** | 2026-12-13 | EN | Building Open Agent Skills for Microsoft Azure AI + NVIDIA (Antigravity, Gemini CLI & Demos) | [LinkedIn](https://lnkd.in/p/dkWWGU-9) / [GitHub](../posts/extra-01-azure-nvidia-agent-skills-antigravity-gemini.md) | Published (LinkedIn) |
-| **#03** | 2026-12-15/16 | PT-BR | AKS + KAITO vs. NVIDIA GPU Operator: FinOps, MIG/Time-Slicing & DCGM/Grafana | [GitHub](../posts/03-aks-kaito-vs-nvidia-gpu-operator-finops.md) | Draft Ready |
+| **#03** | 2026-12-15 | PT-BR | AKS + KAITO vs. NVIDIA GPU Operator: FinOps, MIG/Time-Slicing & DCGM/Grafana | [Hashnode](https://azure-nvidia-ai.hashnode.dev/aks-kaito-vs-nvidia-gpu-operator-finops-de-gpus-mig-time-slicing-e-observabilidade-dcgm-na-pr-tica) / [GitHub](../posts/03-aks-kaito-vs-nvidia-gpu-operator-finops.md) | Published |
 
 ---
 
-## 4. Próximas Metas (Checklist MVP)
-- [ ] Publicar Edição #03 (AKS + KAITO vs. GPU Operator) e Edição #04 (BYO-AKS Hosted Agents + Agent Sandbox Kata).
-- [ ] Contribuir com PR/Issue em repositórios oficiais de Agent Skills da Microsoft (`microsoft/skills` ou `MicrosoftDocs/Agent-Skills`).
-- [ ] Evoluir `gpu_finops_audit.py` para MCP Server open-source (`azure-gpu-finops-mcp`) com Azure Retail Prices API.
-- [ ] Submeter template `azd` (`Azure Developer CLI`) para o diretório oficial `awesome-azd`.
-- [ ] Responder perguntas técnicas no Microsoft Q&A / Tech Community e submeter 1 palestra/workshop comunitário.
+## 4. Speaking, Videos, Forums & Direct Microsoft Channels (Preencher ao longo de 2026–2027)
+
+| Data | Categoria MVP | Canal / Evento | Link | Alcance / Métrica | Notas de Impacto |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| 2026-12 | Community / Mentoring | LinkedIn (ajuda técnica à comunidade) | [Post / Iniciativa](https://lnkd.in/p/dP7qxTzN) | Em acompanhamento | Orientação técnica aberta em Cloud, SRE, DevOps e IA. |
+
+---
+
+## 5. Próximas Metas Prioritárias (Plano MVP — Dez/2026 a Mar/2027)
+
+### Alta Alavanca Técnica (Open Source Microsoft + Azure)
+- [x] Publicar Edição #03 (AKS + KAITO vs. GPU Operator) no GitHub, Hashnode, LinkedIn e Instagram.
+- [x] **Construir `ReiJr/azure-gpu-finops-mcp`** (MCP Server em Python consultando a **Azure Retail Prices API** ao vivo + auditoria DCGM/vLLM + gerador de manifestos AKS/KAITO/MIG).
+- [x] **Criar template `azd` (`azd-aks-kaito-finops-starter`)** com Bicep + `azure.yaml` + Grafana FinOps (pronto para submeter PR oficial ao catálogo **`Azure/awesome-azd`**).
+- [ ] Publicar Edição #04 (**BYO-AKS Hosted Agents + Agent Sandbox Kata** + Pod Snapshot).
+- [ ] Contribuir com PR/Issue em repositórios oficiais de Skills/Docs da Microsoft (`MicrosoftDocs/Agent-Skills`, `microsoft/skills` ou `MicrosoftDocs/executable-docs`).
+
+### Diversificação de Categorias MVP (Comunidade, Vídeos & Indicação)
+- [ ] Responder **2 perguntas técnicas/semana** no **Microsoft Q&A / Tech Community** (tags AKS e Microsoft Foundry).
+- [ ] Gravar **2 demos práticas curtas (5–10 min)** no YouTube (ex.: Agent Skills + MCP Azure GPU FinOps ao vivo).
+- [ ] Submeter **1 CFP** para meetup/evento comunitário de Azure/CNCF (ex.: Azure User Group Brasil / Global Azure 2027).
+- [ ] Montar vitrine consolidada no **GitHub Profile README (`ReiJr/ReiJr`)** e conectar-se ativamente com MVPs de Azure / AI Platform no Brasil.
