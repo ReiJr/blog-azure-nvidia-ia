@@ -8,6 +8,7 @@ Registro contínuo de contribuições públicas, gratuitas e mensuráveis para a
 
 | Data | Repositório | Tipo | Link | Status | Impacto Técnico |
 | :--- | :--- | :--- | :--- | :---: | :--- |
+| 2026-12-28 | `microsoft/skills` (Microsoft Official) | Pull Request | [microsoft/skills#555](https://github.com/microsoft/skills/pull/555) | OPEN | Fix técnico real na skill oficial de KQL (Fixes `#454`): corrigiu inversão dos argumentos `MaxDistanceFromFirst`/`MaxDistanceBetweenNeighbors` em `row_window_session()` e erro semântico `SEM0034` (`Duplicate column name: SessionStart`), validado ao vivo no Azure Monitor Log Analytics. |
 | 2026-12-12 | `NVIDIA/skills` | Pull Request | [NVIDIA/skills#1103](https://github.com/NVIDIA/skills/pull/1103) | **MERGED** (14/12/2026) | Primeiro suporte documentado e testado (`skills v1.10.1`) de **Gemini CLI** e **Google Antigravity** no catálogo oficial da NVIDIA (`README.md` + `docs/advanced-install.mdx`). Aprovado por `@mosheabr`. |
 | 2026-12-12 | `NVIDIA/skills` | Feature Request / RFC | [NVIDIA/skills#1104](https://github.com/NVIDIA/skills/issues/1104) | OPEN | Proposta técnica para adicionar geração de manifestos de plugin para **Google Antigravity (`plugin.json`)** e **Gemini CLI (`gemini-extension.json`)** em `.github/scripts/build-plugins.py`. |
 | 2026-12-11 | `kaito-project/kaito-cookbook` (CNCF / Microsoft AKS) | Issue + Pull Request | [Issue #14](https://github.com/kaito-project/kaito-cookbook/issues/14) / [PR #15](https://github.com/kaito-project/kaito-cookbook/pull/15) | OPEN | Receita end-to-end de **Observabilidade DCGM + Azure Managed Prometheus + Grafana + vLLM KV-Cache + FinOps CLI** para Workspaces KAITO no AKS (iterada com peer-review real da comunidade). |
@@ -57,8 +58,10 @@ Registro contínuo de contribuições públicas, gratuitas e mensuráveis para a
 - [x] Publicar Edição #03 (AKS + KAITO vs. GPU Operator) no GitHub, Hashnode, LinkedIn e Instagram.
 - [x] **Construir `ReiJr/azure-gpu-finops-mcp`** (MCP Server em Python consultando a **Azure Retail Prices API** ao vivo + auditoria DCGM/vLLM + gerador de manifestos AKS/KAITO/MIG).
 - [x] **Criar template `azd` (`azd-aks-kaito-finops-starter`)** com Bicep + `azure.yaml` + Grafana FinOps (pronto para submeter PR oficial ao catálogo **`Azure/awesome-azd`**).
-- [ ] Publicar Edição #04 (**BYO-AKS Hosted Agents + Agent Sandbox Kata** + Pod Snapshot).
-- [ ] Contribuir com PR/Issue em repositórios oficiais de Skills/Docs da Microsoft (`MicrosoftDocs/Agent-Skills`, `microsoft/skills` ou `MicrosoftDocs/executable-docs`).
+- [x] Publicar Edição #04 (**Control Plane Multi-Agente no Microsoft Foundry + MCP Privado + HITL + FinOps**) em produção real no Azure.
+- [x] Contribuir com PR em repositório oficial de Skills da Microsoft ([microsoft/skills#555](https://github.com/microsoft/skills/pull/555)).
+- [ ] Publicar Edição #05 (**BYO-AKS Hosted Agents + Agent Sandbox Kata** vs. Container Apps).
+- [ ] Submeter PR oficial de `ReiJr/azd-aks-kaito-finops-starter` em `Azure/awesome-azd`.
 
 ### Diversificação de Categorias MVP (Comunidade, Vídeos & Indicação)
 - [ ] Responder **2 perguntas técnicas/semana** no **Microsoft Q&A / Tech Community** (tags AKS e Microsoft Foundry).
