@@ -39,6 +39,7 @@ Registro contínuo de contribuições públicas, gratuitas e mensuráveis para a
 | **Special #01** | 2026-12-13 | EN | Building Open Agent Skills for Microsoft Azure AI + NVIDIA (Antigravity, Gemini CLI & Demos) | [LinkedIn](https://lnkd.in/p/dkWWGU-9) / [GitHub](../posts/extra-01-azure-nvidia-agent-skills-antigravity-gemini.md) | Published (LinkedIn) |
 | **#03** | 2026-12-15 | PT-BR | AKS + KAITO vs. NVIDIA GPU Operator: FinOps, MIG/Time-Slicing & DCGM/Grafana | [Hashnode](https://azure-nvidia-ai.hashnode.dev/aks-kaito-vs-nvidia-gpu-operator-finops-de-gpus-mig-time-slicing-e-observabilidade-dcgm-na-pr-tica) / [GitHub](../posts/03-aks-kaito-vs-nvidia-gpu-operator-finops.md) | Published |
 | **#04** | 2026-12-28 | PT-BR | Control Plane Multi-Agente no Microsoft Foundry com MCP Privado, HITL, Zero API Keys e FinOps (~R$ 15/mês) | [Hashnode](https://azure-nvidia-ai.hashnode.dev/foundry-control-plane-multiagente-mcp-privado-hitl-finops) / [GitHub](../posts/04-foundry-control-plane-multiagente-mcp-hitl-finops.md) | Published |
+| **Special #02** | 2027-01-04 | EN | Sub-20ms Agent Routing & Guardrails: NVIDIA Nemotron 3.5 Decision + Microsoft Foundry | [GitHub](../posts/extra-02-nemotron-3-5-decision-routing-microsoft-foundry.md) / [Lab](../examples/nemotron-decision-foundry-router/) | Draft (Scheduled 04/01) |
 
 ---
 

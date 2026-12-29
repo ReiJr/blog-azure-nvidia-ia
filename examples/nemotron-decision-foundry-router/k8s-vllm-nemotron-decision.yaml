@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nemotron-3-5-decision-vllm
+  namespace: ai-gateway
+  labels:
+    app: nemotron-3-5-decision
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nemotron-3-5-decision
+  template:
+    metadata:
+      labels:
+        app: nemotron-3-5-decision
+    spec:
+      nodeSelector:
+        accelerator: nvidia
+      tolerations:
+        - key: "sku"
+          operator: "Equal"
+          value: "gpu"
+          effect: "NoSchedule"
+      containers:
+        - name: vllm-decision
+          image: vllm/vllm-openai:nemotron-3.5-decision-8b
+          args:
+            - "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8000"
+            - "--dtype"
+            - "bfloat16"
+            - "--max-model-len"
+            - "32768"
+            - "--max-num-batched-tokens"
+            - "32768"
+          ports:
+            - containerPort: 8000
+              name: http
+          resources:
+            limits:
+              nvidia.com/gpu: "1"
+              memory: "24Gi"
+              cpu: "4"
+            requests:
+              nvidia.com/gpu: "1"
+              memory: "20Gi"
+              cpu: "2"
+          volumeMounts:
+            - name: dshm
+              mountPath: /dev/shm
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 45
+            periodSeconds: 10
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nemotron-decision-internal
+  namespace: ai-gateway
+spec:
+  type: ClusterIP
+  selector:
+    app: nemotron-3-5-decision
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
