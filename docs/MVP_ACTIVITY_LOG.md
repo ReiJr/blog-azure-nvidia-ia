@@ -69,4 +69,5 @@ Registro contínuo de contribuições públicas, gratuitas e mensuráveis para a
 - [ ] Responder **2 perguntas técnicas/semana** no **Microsoft Q&A / Tech Community** (tags AKS e Microsoft Foundry).
 - [ ] Gravar **2 demos práticas curtas (5–10 min)** no YouTube (ex.: Agent Skills + MCP Azure GPU FinOps ao vivo).
 - [ ] Submeter **1 CFP** para meetup/evento comunitário de Azure/CNCF (ex.: Azure User Group Brasil / Global Azure 2027).
-- [ ] Montar vitrine consolidada no **GitHub Profile README (`ReiJr/ReiJr`)** e conectar-se ativamente com MVPs de Azure / AI Platform no Brasil.
+- [x] Montar vitrine consolidada no **GitHub Profile README (`ReiJr/ReiJr`)** com sync automático do Hashnode RSS e links oficiais.
+- [ ] Conectar-se ativamente com MVPs de Azure / AI Platform no Brasil (Microsoft Reactor SP, Global Azure Brasil, Microsoft Q&A).
