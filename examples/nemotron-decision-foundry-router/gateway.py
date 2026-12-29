@@ -18,9 +18,22 @@ import argparse
 import json
 import os
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+
+def _load_dotenv() -> None:
+    for candidate in [Path.cwd() / ".env", Path(__file__).resolve().parents[2] / ".env"]:
+        if candidate.is_file():
+            for raw in candidate.read_text(encoding="utf-8").splitlines():
+                s = raw.strip()
+                if s and not s.startswith("#") and "=" in s:
+                    k, v = s.split("=", 1)
+                    os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+            break
 
 CONFIDENCE_THRESHOLD = 0.85
 
@@ -146,8 +159,24 @@ def query_nemotron_http(state: str, url: str, model_name: str, api_key: str = ""
 
     t0 = time.perf_counter()
     req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        detail = exc.read().decode("utf-8", errors="replace")[:200]
+        # Fail-safe circuit breaker: if hosted NIM function is DEGRADED/unavailable,
+        # return low-confidence fallback so the gateway promotes safely to Foundry gpt-4.1.
+        return DecisionOutcome(
+            target_agent="incident_triage",
+            target_agent_conf=0.0,
+            model_tier="foundry_gpt41_reasoning",
+            model_tier_conf=0.0,
+            injection_prob=0.0,
+            hitl_prob=0.0,
+            decision_latency_ms=round(elapsed_ms, 2),
+            raw_backend=f"circuit_breaker_http_{exc.code}: {detail}",
+        )
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
     answers = data.get("answers") or data.get("results") or data.get("decisions") or data
@@ -265,6 +294,7 @@ def call_microsoft_foundry(endpoint: str, model: str, agent_name: str, state: st
 
 
 def main() -> None:
+    _load_dotenv()
     parser = argparse.ArgumentParser(description="NVIDIA Nemotron 3.5 Decision + Microsoft Foundry Gateway")
     parser.add_argument("--backend", choices=["simulate", "nim", "vllm"], default="simulate")
     parser.add_argument("--vllm-url", default="http://localhost:8000/v1/systemone")
